@@ -1,4 +1,17 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crew 초대</title>
-<body style="font-family:-apple-system,sans-serif;text-align:center;padding:60px 20px">
-<h1>Crew에 초대받았어요</h1><p><a id="go" style="display:inline-block;background:#3163f6;color:#fff;padding:16px 28px;border-radius:14px;text-decoration:none;font-weight:600">앱에서 열기</a></p>
-<script>var c=new URLSearchParams(location.search).get('c')||'';var u='smallboard://join?c='+encodeURIComponent(c);document.getElementById('go').href=u;location.href=u;</script></body>
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crew 초대</title>
+<link rel="icon" href="app/favicon.png">
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;text-align:center;padding:64px 24px;color:#1f1f1d">
+<div style="display:inline-grid;place-items:center;width:64px;height:64px;border-radius:16px;background:#0B0B0C;color:#fff;font-weight:800;font-size:32px;position:relative">C<span style="position:absolute;width:8px;height:8px;border-radius:4px;background:#2FB35A;right:13px;bottom:16px"></span></div>
+<h1 style="font-size:24px;margin:20px 0 6px">Crew에 초대받았어요</h1>
+<p style="color:#6f6e69;margin:0 0 28px">초대 코드 <b id="code"></b></p>
+<p><a id="app" style="display:inline-block;background:#0B0B0C;color:#fff;padding:15px 26px;border-radius:12px;text-decoration:none;font-weight:600">iPhone 앱에서 열기</a></p>
+<p><a id="web" style="color:#2f6bff;text-decoration:none;font-weight:500">웹에서 열기 →</a></p>
+<script>
+var c = new URLSearchParams(location.search).get('c') || '';
+document.getElementById('code').textContent = c;
+document.getElementById('app').href = 'smallboard://join?c=' + encodeURIComponent(c);
+document.getElementById('web').href = 'app/?join=' + encodeURIComponent(c);
+if (/iPhone|iPad/.test(navigator.userAgent)) location.href = 'smallboard://join?c=' + encodeURIComponent(c);
+</script>
+</body>

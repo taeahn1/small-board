@@ -3,12 +3,32 @@ import type { Artifact, BoardRecord, BoardState, Meeting, Pledge, PledgeState, T
 import { KIND } from './types'
 import { addDays, isOverdue, sameDay, startOfDay } from './dates'
 import { demoState, emptyState, uid } from './seed'
-import { pushChanges } from './supabase'
+import { KINDS, collOf, enqueue, pushProfile, renameBoard, startSync, type DocKind } from './supabase'
+import type { Member } from './types'
 
-// 로컬 우선 저장소: 모든 쓰기는 즉시 localStorage에 저장되고 Supabase로 push된다 (iOS Store.swift와 같은 동작).
+// 로컬 우선 저장소: 모든 쓰기는 즉시 localStorage에 저장되고, 바뀐 문서만 outbox를 거쳐 Supabase로 간다.
 
 const KEY = 'small-board/v1'
-const demo = new URLSearchParams(location.search).has('demo')
+export const demo = new URLSearchParams(location.search).has('demo')
+let syncing = false
+
+/** 이전 상태와 비교해 바뀐/지워진 문서만 outbox로 (불변 업데이트라 참조 비교로 충분) */
+function diffToOutbox(prev: BoardState, next: BoardState) {
+  if (!syncing) return
+  const out: { id: string; kind: DocKind; data: unknown | null }[] = []
+  for (const k of KINDS) {
+    const c = collOf(k)
+    const a = prev[c] as { id: string; isExample?: boolean }[], b = next[c] as { id: string; isExample?: boolean }[]
+    if (a === b) continue
+    const before = new Map(a.map(x => [x.id, x]))
+    for (const x of b) if (before.get(x.id) !== x && !x.isExample) out.push({ id: x.id, kind: k, data: x })
+    const after = new Set(b.map(x => x.id))
+    for (const x of a) if (!after.has(x.id) && !x.isExample) out.push({ id: x.id, kind: k, data: null })
+  }
+  enqueue(out)
+  const pm = prev.members.find(m => m.id === prev.meId), nm = next.members.find(m => m.id === next.meId)
+  if (nm && pm !== nm) pushProfile(nm)
+}
 
 function load(): BoardState {
   if (!demo) {
@@ -28,9 +48,83 @@ let toastTimer: number | undefined
 function emit() { listeners.forEach(l => l()) }
 function commit(next: BoardState, opts: { undo?: boolean } = {}) {
   if (opts.undo !== false) { undoStack.push(state); if (undoStack.length > 30) undoStack.shift() }
+  const prev = state
   state = next
   if (!demo) localStorage.setItem(KEY, JSON.stringify(state))
-  pushChanges(state)
+  diffToOutbox(prev, next)
+  emit()
+}
+
+/** iOS는 UUID를 대문자로 쓴다 → 웹은 소문자로 맞춰 비교 */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function lowerIds(v: any): any {
+  if (typeof v === 'string') return UUID_RE.test(v) ? v.toLowerCase() : v
+  if (Array.isArray(v)) return v.map(lowerIds)
+  if (v && typeof v === 'object') { const o: any = {}; for (const k in v) o[k] = lowerIds(v[k]); return o }
+  return v
+}
+
+/** 서버에서 온 변경을 반영 (되돌리기·outbox 없음) */
+function applyRemote(docs: { id: string; kind: DocKind; data: any; deleted: boolean }[], members?: Member[]) {
+  let s = state
+  for (const raw of docs) {
+    const d = { ...raw, id: raw.id.toLowerCase(), data: raw.data && lowerIds(raw.data) }
+    const c = collOf(d.kind)
+    if (!c) continue
+    const list = s[c] as { id: string }[]
+    const i = list.findIndex(x => x.id === d.id)
+    let nextList: { id: string }[]
+    if (d.deleted) nextList = i < 0 ? list : list.filter(x => x.id !== d.id)
+    else if (i < 0) nextList = [...list, d.data]
+    else { if (JSON.stringify(list[i]) === JSON.stringify(d.data)) continue; nextList = list.map(x => (x.id === d.id ? d.data : x)) }
+    s = { ...s, [c]: nextList }
+  }
+  if (members) {
+    // 내 출근 상태는 이 기기가 원본이므로 로컬 값을 유지
+    const me = s.members.find(m => m.id === s.meId)
+    s = { ...s, members: members.map(m => (m.id === s.meId && me ? { ...m, presence: me.presence, nowDoing: me.nowDoing, presenceSince: me.presenceSince } : m)) }
+  }
+  if (s === state) return
+  state = s
+  if (!demo) localStorage.setItem(KEY, JSON.stringify(state))
+  emit()
+}
+
+/** 로그인한 계정 + 이사회에 연결. 로컬에서 쓰던 'me' id를 계정 id로 바꾸고, 로컬 문서를 전부 올린 뒤 동기화 시작 */
+export async function connectBoard(boardId: string, userId: string, boardName: string, email?: string) {
+  const old = state.meId
+  let s = state
+  if (old !== userId) {
+    const re = (id?: string) => (id === old ? userId : id)
+    const reC = <T extends { authorId: string }>(c: T) => ({ ...c, authorId: re(c.authorId)! })
+    s = {
+      ...s, meId: userId,
+      members: s.members.map(m => (m.id === old ? { ...m, id: userId } : m)),
+      tracks: s.tracks.map(t => ({ ...t, ownerIds: t.ownerIds.map(x => re(x)!), deciderId: re(t.deciderId) })),
+      pledges: s.pledges.map(p => ({ ...p, ownerId: re(p.ownerId)! })),
+      reviews: s.reviews.map(r => ({ ...r, fromId: re(r.fromId)!, toId: re(r.toId)!, comments: r.comments.map(reC) })),
+      records: s.records.map(r => ({ ...r, authorId: re(r.authorId)!, comments: r.comments.map(reC) })),
+      meetings: s.meetings.map(m => ({ ...m, attendeeIds: m.attendeeIds.map(x => re(x)!), agenda: m.agenda.map(a => ({ ...a, ownerId: re(a.ownerId) })) })),
+    }
+  }
+  if (email && sel.me(s).name === '나') s = { ...s, members: s.members.map(m => (m.id === userId ? { ...m, name: email.split('@')[0] } : m)) }
+  state = { ...s, boardName }
+  localStorage.setItem(KEY, JSON.stringify(state))
+  localStorage.setItem('small-board/boardId', boardId)
+  syncing = true
+  // 로컬에만 있던 문서를 한 번 전부 올린다 (id가 같으면 서버에서 한 번만 반영)
+  diffToOutbox({ ...emptyState(), meId: userId, members: [] }, state)
+  emit()
+  await startSync(boardId, applyRemote)
+}
+
+/** 로그아웃·다른 이사회로 바꿀 때 로컬 데이터를 비운다 */
+export function resetLocal() {
+  syncing = false
+  state = emptyState()
+  localStorage.removeItem(KEY)
+  localStorage.removeItem('small-board/boardId')
+  localStorage.removeItem('crew/outbox')
   emit()
 }
 export function showToast(text: string, undo = true) {
@@ -226,7 +320,12 @@ export const act = {
   setProfile(name: string, color: BoardState['members'][0]['color']) {
     commit({ ...state, members: state.members.map(m => (m.id === state.meId ? { ...m, name, color } : m)) }, { undo: false })
   },
-  setBoardName(boardName: string) { commit({ ...state, boardName }, { undo: false }) },
+  setBoardName(boardName: string) {
+    if (boardName === state.boardName) return
+    commit({ ...state, boardName }, { undo: false })
+    const id = localStorage.getItem('small-board/boardId')
+    if (id && !demo) renameBoard(id, boardName)
+  },
   setLastTrack(id: string) { state = { ...state, lastTrackId: id } },
 
   markdown(trackId: string) {

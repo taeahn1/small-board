@@ -28,6 +28,7 @@ final class Store {
     @ObservationIgnored var undoStack: [Snapshot] = []
     var toast: String?
     var syncPending = 0
+    var signedInGate = false   // 로그인·이사회 연결 후 화면 전환 트리거
 
     struct Snapshot { let pledges: [Pledge]; let records: [Record]; let reviews: [ReviewRequest]; let tracks: [Track] }
 
@@ -58,13 +59,18 @@ final class Store {
     }
 
     func save() {
+        persistOnly()
+        pushChanges()
+    }
+
+    /// 디스크·위젯만 갱신 (서버로 보내지 않음)
+    func persistOnly() {
         let p = Persisted(meID: meID, boardName: boardName, members: members, tracks: tracks, pledges: pledges, reviews: reviews,
                           records: records, meetings: meetings, onboarded: onboarded, checkInDate: checkInDate,
                           closedDate: closedDate, focusStart: focusStart, focusPledgeID: focusPledgeID,
                           lastTrackID: lastTrackID, nudgesSent: nudgesSent)
         if !demo { try? JSONEncoder().encode(p).write(to: Self.fileURL, options: .atomic) }
         writeWidgetSnapshot()
-        Sync.shared.enqueueChanges(from: self)
     }
 
     // MARK: - 조회

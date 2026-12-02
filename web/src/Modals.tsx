@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calendar, Link2, AlignLeft, Sunrise, Moon, Check as CheckIcon, X, Search, Sun, Users, Coffee, Plus, Play, Lock, Timer } from 'lucide-react'
-import { act, getState, sel, useBoard } from './store'
+import { act, demo, getState, sel, useBoard } from './store'
+import { deleteAccount, inviteLink, myBoards, session, signOut, type BoardRow } from './supabase'
 import { go, open, useModal, type ModalRoute } from './nav'
 import { Avatar, Modal, Ring, colorVar, fmtElapsed, useTick } from './ui'
 import { PledgeItem } from './views/Today'
@@ -429,6 +430,7 @@ function SettingsModal({ close }: P) {
         <div className="row" style={{ gap: 8 }}>{colors.map(c => <button key={c} onClick={() => act.setProfile(name, c)} style={{ width: 26, height: 26, borderRadius: 13, background: `var(--${c})`, boxShadow: me.color === c ? `0 0 0 2px var(--bg-elev), 0 0 0 4px var(--${c})` : 'none' }} />)}</div>
         <div className="label">이사회 이름</div>
         <input className="field" value={board} onChange={e => setBoard(e.target.value)} />
+        {!demo && <Account />}
         <div className="label">데이터는 우리 것</div>
         <button className="btn secondary" onClick={() => {
           const md = getState().tracks.map(t => act.markdown(t.id)).join('\n\n---\n\n')
@@ -440,6 +442,33 @@ function SettingsModal({ close }: P) {
       <div className="modal-f"><button className="btn primary" onClick={() => { act.setProfile(name, me.color); act.setBoardName(board); close() }}>완료</button></div>
     </Modal>
   )
+}
+
+function Account() {
+  const [board, setBoard] = useState<BoardRow | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [confirmDel, setConfirmDel] = useState(false)
+  useEffect(() => { const id = localStorage.getItem('small-board/boardId'); myBoards().then(bs => setBoard(bs.find(b => b.id === id) ?? null)) }, [])
+  return <>
+    <div className="label">멤버 초대</div>
+    {board ? <div className="row">
+      <input className="field" readOnly value={inviteLink(board.invite_code)} onFocus={e => e.target.select()} />
+      <button className="btn secondary" onClick={() => { navigator.clipboard.writeText(inviteLink(board.invite_code)); setCopied(true) }}>{copied ? '복사됨' : '링크 복사'}</button>
+    </div> : <div className="faint">불러오는 중…</div>}
+    {board && <div className="hint">초대 코드 <b className="num">{board.invite_code}</b> — 링크를 열거나 앱·웹에서 코드를 입력하면 합류해요.</div>}
+    <div className="label">계정</div>
+    <div className="row" style={{ flexWrap: 'wrap' }}>
+      <span className="muted grow">{session?.user.email}</span>
+      <button className="btn secondary" onClick={() => { localStorage.removeItem('small-board/boardId'); location.reload() }}>이사회 바꾸기</button>
+      <button className="btn secondary" onClick={() => signOut()}>로그아웃</button>
+    </div>
+    <div className="row" style={{ marginTop: 8 }}>
+      {!confirmDel ? <button className="btn ghost" style={{ color: 'var(--red)', paddingLeft: 0 }} onClick={() => setConfirmDel(true)}>계정 삭제…</button>
+        : <><span style={{ color: 'var(--red)', fontSize: 13 }} className="grow">계정과 프로필이 영구 삭제되고 모든 이사회에서 나가요. 되돌릴 수 없어요.</span>
+          <button className="btn ghost" onClick={() => setConfirmDel(false)}>취소</button>
+          <button className="btn primary" style={{ background: 'var(--red)' }} onClick={() => deleteAccount()}>영구 삭제</button></>}
+    </div>
+  </>
 }
 
 // ───────── 멤버 ─────────

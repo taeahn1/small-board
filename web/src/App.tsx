@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Search, Sun, Users, Coffee, Plus, Settings, Moon, ChevronRight } from 'lucide-react'
-import { act, sel, useBoard } from './store'
+import { act, connectBoard, demo, getState, resetLocal, sel, useBoard } from './store'
+import { authReady, getStatus, onAuth, onStatus, session } from './supabase'
 import { go, open, useModal, useRoute } from './nav'
 import { Avatar, MenuHost, ToastHost, showMenu } from './ui'
 import { PRESENCE_LABEL } from './types'
@@ -17,7 +18,19 @@ export default function App() {
   const modal = useModal()
   const [scrolled, setScrolled] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const [onboarded, setOnboarded] = useState(() => localStorage.getItem('small-board/onboarded') === '1' || location.search.includes('demo'))
+  const [phase, setPhase] = useState<'loading' | 'auth' | 'ready'>(demo ? 'ready' : 'loading')
+  const sync = useSyncExternalStore(onStatus, getStatus)
+
+  // 로그인 세션 + 마지막 이사회가 있으면 바로 연결, 없으면 로그인/이사회 화면
+  useEffect(() => {
+    if (demo) return
+    authReady.then(() => {
+      const bid = localStorage.getItem('small-board/boardId')
+      if (session && bid) { setPhase('ready'); connectBoard(bid, session.user.id, getState().boardName).catch(() => {}) }
+      else setPhase('auth')
+    })
+    return onAuth(() => { if (!session && !demo) { resetLocal(); setPhase('auth') } })
+  }, [])
 
   // 단축키: ⌘K 명령 · N 새 약속 · C 출근 · 1~4 이동 · ⌘Z 되돌리기(store)
   useEffect(() => {
@@ -39,7 +52,8 @@ export default function App() {
 
   useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); setScrolled(false) }, [route])
 
-  if (!onboarded) return <Onboarding done={() => { localStorage.setItem('small-board/onboarded', '1'); setOnboarded(true) }} />
+  if (phase === 'loading') return <div className="onboard" />
+  if (phase === 'auth') return <Onboarding done={() => setPhase('ready')} />
 
   const me = sel.me(s)
   const openReviews = sel.inbox(s).filter(r => !r.answeredAt).length
@@ -53,6 +67,9 @@ export default function App() {
         <button className="ws nav-item" style={{ height: 40, color: 'var(--text)' }} onClick={() => open({ kind: 'settings' })}>
           <Avatar m={me} size={22} ring={false} />
           <span className="ws-name">{s.boardName}</span>
+          {!demo && <span title={{ off: '동기화 꺼짐', syncing: '동기화 중', ok: '동기화됨', offline: '오프라인 — 연결되면 자동으로 보내요' }[sync]}
+            style={{ width: 7, height: 7, borderRadius: 4, flex: 'none', transition: 'background .3s',
+              background: sync === 'ok' ? 'var(--green)' : sync === 'syncing' ? 'var(--orange)' : 'var(--text-3)' }} />}
           <Settings size={14} className="faint" />
         </button>
         <button className="side-search" onClick={() => open({ kind: 'palette' })}>

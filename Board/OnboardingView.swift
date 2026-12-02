@@ -4,7 +4,7 @@ import AuthenticationServices
 /// 첫 실행 60초: Sign in with Apple → 이름 → 첫 트랙 → 초대 링크 공유
 struct OnboardingView: View {
     @Environment(Store.self) private var store
-    @State private var step = 0
+    @State private var step = Sync.shared.isSignedIn ? 1 : 0   // 로그인 후라면 환영 화면은 건너뜀
     @State private var name = ""
     @State private var color: MemberColor = .blue
     @State private var kind: TrackKind = .personal
@@ -41,21 +41,8 @@ struct OnboardingView: View {
                 Text("같이 일하고 같이 자라는\n우리끼리의 이사회").font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary)
             }
             Spacer()
-            if Sync.shared.isConfigured {
-                SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName] } onCompletion: { r in
-                    if case .success(let auth) = r, let cred = auth.credential as? ASAuthorizationAppleIDCredential {
-                        if let n = cred.fullName?.givenName { name = n }
-                        if let t = cred.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) {
-                            Task { try? await Sync.shared.signIn(idToken: t, nonce: nil) }
-                        }
-                    }
-                    next()
-                }
-                .signInWithAppleButtonStyle(.black)
-                .frame(height: 54)
-            }
             Button { next() } label: {
-                Text(Sync.shared.isConfigured ? "나중에 로그인" : "시작하기").font(.headline).frame(maxWidth: .infinity)
+                Text("시작하기").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
             .accessibilityIdentifier("onboardingNext")
@@ -145,7 +132,7 @@ struct OnboardingView: View {
         .padding(24)
     }
 
-    var inviteURL: URL { URL(string: "https://taeahn1.github.io/small-board/join.html?c=\(Sync.shared.boardID ?? "demo")")! }
+    var inviteURL: URL { Sync.shared.inviteLink(UserDefaults.standard.string(forKey: "crew.inviteCode") ?? "demo") }
 
     func next() {
         Haptic.tap()
@@ -157,7 +144,7 @@ struct OnboardingView: View {
             store.members[i].name = name.isEmpty ? "나" : name
             store.members[i].color = color
         }
-        if store.tracks.isEmpty {
+        if store.myTracks.isEmpty {
             store.addTrack(title: trackTitle.isEmpty ? kind.title : trackTitle, emoji: kind.defaultEmoji, kind: kind, members: [store.meID], decider: store.meID)
         }
         store.onboarded = true
@@ -209,14 +196,26 @@ struct SettingsView: View {
                 }
                 .onChange(of: morning) { _, _ in Notifications.schedule(morning: morning, evening: evening) }
                 .onChange(of: evening) { _, _ in Notifications.schedule(morning: morning, evening: evening) }
-                Section("이사회") {
+                Section {
                     TextField("이사회 이름", text: $store.boardName)
-                    ShareLink(item: URL(string: "https://taeahn1.github.io/small-board/join.html?c=\(Sync.shared.boardID ?? "demo")")!) {
-                        Label("초대 링크 보내기", systemImage: "person.badge.plus")
+                        .onSubmit { Task { await Sync.shared.renameBoard(store.boardName) } }
+                    if let code = UserDefaults.standard.string(forKey: "crew.inviteCode") {
+                        ShareLink(item: Sync.shared.inviteLink(code), message: Text("우리 크루에 들어와요")) {
+                            Label("초대 링크 보내기", systemImage: "person.badge.plus")
+                        }
+                        LabeledContent("초대 코드", value: code).textSelection(.enabled)
+                    }
+                } header: { Text("이사회") } footer: { Text("링크를 누르거나 앱·웹에서 코드를 입력하면 합류해요.") }
+                if Sync.shared.isSignedIn {
+                    Section("계정") {
+                        LabeledContent("이메일", value: Sync.shared.email ?? "Apple 계정")
+                        Button("이사회 바꾸기") { switchBoard() }
+                        Button("로그아웃") { signOut() }
+                        Button("계정 삭제…", role: .destructive) { confirmDelete = true }
                     }
                 }
                 Section {
-                    LabeledContent("동기화", value: !Sync.shared.isConfigured ? "이 기기에만 저장" : Sync.shared.isSignedIn ? "켜짐" : "로그인 필요")
+                    LabeledContent("동기화", value: syncLabel)
                     ShareLink(item: store.tracks.map { store.markdown(for: $0.id) }.joined(separator: "\n\n---\n\n"),
                               preview: SharePreview("Crew.md")) {
                         Label("전체 마크다운 내보내기", systemImage: "square.and.arrow.up")
@@ -224,7 +223,36 @@ struct SettingsView: View {
                 } header: { Text("데이터는 우리 것") }
             }
             .navigationTitle("설정").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { store.save(); dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { store.save(); Task { await Sync.shared.renameBoard(store.boardName) }; dismiss() } } }
+            .alert("계정을 삭제할까요?", isPresented: $confirmDelete) {
+                Button("영구 삭제", role: .destructive) {
+                    Task { @MainActor in
+                        try? await Sync.shared.deleteAccount()
+                        store.resetLocal(); store.signedInGate.toggle(); dismiss()
+                    }
+                }
+                Button("취소", role: .cancel) {}
+            } message: { Text("계정과 프로필이 영구 삭제되고 모든 이사회에서 나가요. 되돌릴 수 없어요.") }
         }
+    }
+
+    @State private var confirmDelete = false
+
+    var syncLabel: String {
+        guard Sync.shared.isConfigured else { return "이 기기에만 저장" }
+        guard Sync.shared.isSignedIn else { return "로그인 필요" }
+        switch Sync.shared.status {
+        case .ok: return "켜짐 · 최신"
+        case .syncing: return "보내는 중…"
+        case .offline: return "오프라인 · 연결되면 자동 전송"
+        case .off: return "켜짐"
+        }
+    }
+
+    func signOut() {
+        Sync.shared.signOut(); store.resetLocal(); store.signedInGate.toggle(); dismiss()
+    }
+    func switchBoard() {
+        Sync.shared.boardID = nil; store.resetLocal(); store.signedInGate.toggle(); dismiss()
     }
 }

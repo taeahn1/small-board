@@ -96,7 +96,20 @@ final class Router {
             if let s = q.first(where: { $0.name == "id" })?.value, let id = UUID(uuidString: s) { tab = .today; sheet = .complete(id) }
         case "share": tab = .lounge; sheet = .shareLink
         case "join":
-            if let c = q.first(where: { $0.name == "c" })?.value { Task { try? await Sync.shared.joinBoard(code: c) } }
+            guard let c = q.first(where: { $0.name == "c" })?.value else { break }
+            if Sync.shared.isSignedIn, let uid = Sync.shared.userID {
+                Task { @MainActor in
+                    guard let b = try? await Sync.shared.joinBoard(code: c) else { return }
+                    if Sync.shared.boardID != b.id { store.resetLocal() }
+                    await store.connect(board: b, userID: uid)
+                    UserDefaults.standard.set(b.invite_code, forKey: "crew.inviteCode")
+                    store.signedInGate.toggle()
+                    store.showToast("\(b.name)에 합류했어요")
+                }
+            } else {
+                PendingJoin.code = c
+                store.signedInGate.toggle()
+            }
         default: break
         }
     }
@@ -105,11 +118,20 @@ final class Router {
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// 서버 설정이 있으면 로그인 + 이사회가 있어야 들어간다 (데모 모드는 예외)
+    var needsAuth: Bool {
+        _ = store.signedInGate
+        return !store.demo && Sync.shared.isConfigured && (!Sync.shared.isSignedIn || Sync.shared.boardID == nil)
+    }
 
     var body: some View {
         @Bindable var router = router
         Group {
-            if store.onboarded {
+            if needsAuth {
+                AuthView()
+            } else if store.onboarded {
                 TabView(selection: $router.tab) {
                     TodayView().tabItem { Label("오늘", systemImage: "sun.max") }.tag(Tab.today)
                     TracksView().tabItem { Label("트랙", systemImage: "square.stack.3d.up") }.tag(Tab.tracks)
@@ -129,6 +151,14 @@ struct RootView: View {
             }
         }
         .onShake { store.undo() }
+        // 앱이 켜져 있는 동안 10초마다 동기화 (포그라운드로 돌아오면 바로 한 번)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await store.refresh()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
     }
 }
 
