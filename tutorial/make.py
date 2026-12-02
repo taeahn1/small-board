@@ -30,7 +30,8 @@ ACCENT, GREEN = (47, 107, 255), (47, 179, 90)
 PHONE_H = 940                     # 화면(스크린) 높이 px
 PHONE_CX = 1390                   # 폰 중심 x
 TEXT_X, TEXT_W = 170, 720
-LEAD, TAIL = 0.45, 0.55           # 장면 앞뒤 여유(초)
+LEAD, TAIL = 0.25, 0.3            # 장면 앞뒤 여유(초)
+SPEED = float(SCRIPT.get("speed", 1.0))   # 전체 재생 속도 (내레이션·화면 모두)
 
 
 def font(weight: str, size: int):
@@ -218,11 +219,11 @@ def probe_size(p: Path):
     return int(w), int(h)
 
 
-def read_frames(src: Path, start: float, dur: float, pw, ph):
-    """녹화에서 [start, start+dur] 구간을 30fps · 폰 크기로 꺼낸다"""
+def read_frames(src: Path, start: float, dur: float, pw, ph, speed: float = 1.0):
+    """녹화에서 [start, start+dur] 구간을 30fps · 폰 크기로 꺼낸다 (speed배 빠르게)"""
     # 시뮬레이터 녹화는 화면이 바뀔 때만 프레임이 있다(VFR) → 먼저 30fps로 채운 뒤 자른다
     cmd = [FFMPEG, "-v", "error", "-i", str(src),
-           "-vf", f"scale={pw}:{ph}:flags=lanczos,fps={FPS},trim=start={max(0, start):.3f}:duration={dur:.3f},setpts=PTS-STARTPTS",
+           "-vf", f"scale={pw}:{ph}:flags=lanczos,fps={FPS},trim=start={max(0, start):.3f}:duration={dur:.3f},setpts=(PTS-STARTPTS)/{speed:.4f},fps={FPS}",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     size = pw * ph * 3
@@ -236,7 +237,7 @@ def read_frames(src: Path, start: float, dur: float, pw, ph):
 def build_scene(scene, idx, total, canvas: Image.Image, out: Path):
     vp = voice_path(scene)
     if not vp.exists(): raise SystemExit(f"내레이션 없음: {scene['id']} — 먼저 make.py voice")
-    alen = wav_len(vp)
+    alen = wav_len(vp) / SPEED          # 빨라진 내레이션 길이
     sents = sentences(scene["narration"])
     weights = [len(s) for s in sents]
     bounds, acc = [], LEAD
@@ -254,12 +255,14 @@ def build_scene(scene, idx, total, canvas: Image.Image, out: Path):
         st = next(e["t"] for e in evs if e["type"] == "start")
         en = next((e["t"] for e in evs if e["type"] == "end"), evs[-1]["t"])
         seg_start, seg_len = st - rec0, en - st
-        events = [dict(e, t=e["t"] - st + LEAD) for e in evs if e["type"] in ("tap", "press", "swipe")]
+        # 화면 동작은 내레이션 안에 다 들어가도록 압축 (최소 SPEED배)
+        vspeed = max(SPEED, seg_len / max(1.0, alen + TAIL * 0.5))
+        events = [dict(e, t=(e["t"] - st) / vspeed + LEAD) for e in evs if e["type"] in ("tap", "press", "swipe")]
         sw, sh = probe_size(rec / f"{test}.mp4")
         phone = Phone(sw, sh)
-        frames = read_frames(rec / f"{test}.mp4", seg_start, seg_len, phone.sw, phone.sh)
+        frames = read_frames(rec / f"{test}.mp4", seg_start, seg_len, phone.sw, phone.sh, vspeed)
 
-    dur = max(alen + LEAD + TAIL, (seg_len + LEAD + 0.3) if not card else 0)
+    dur = alen + LEAD + TAIL
     n = math.ceil(dur * FPS)
 
     layers = {i: (card_layer(scene, s) if card else caption_layer(scene, idx, total, s)) for i, s in enumerate(sents)}
@@ -270,7 +273,7 @@ def build_scene(scene, idx, total, canvas: Image.Image, out: Path):
     # 오디오는 미리 따로 만든다 (앞 여유만큼 지연 + 장면 길이까지 무음). 파이프 영상과 오디오 필터를
     # 한 ffmpeg에서 같이 돌리면 ffmpeg 7+ 스케줄러가 멈추는 문제가 있다.
     scene_wav = out.with_suffix(".wav")
-    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(vp), "-af", f"adelay={int(LEAD*1000)}:all=1,apad=whole_dur={n / FPS:.3f}",
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(vp), "-af", f"atempo={SPEED},adelay={int(LEAD*1000)}:all=1,apad=whole_dur={n / FPS:.3f}",
                     "-ar", "48000", "-ac", "2", "-t", f"{n / FPS:.3f}", str(scene_wav)], check=True)
     enc = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
                             "-i", "-", "-i", str(scene_wav), "-map", "0:v", "-map", "1:a",
