@@ -5,8 +5,8 @@
 #   사용: bash scripts/tutorial-record.sh [testName ...]   (이름을 주면 그 장면만 다시 녹화)
 set -uo pipefail
 cd "$(dirname "$0")/.."
-DEST="platform=iOS Simulator,name=iPhone 16 Pro"
 UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k in d for x in d[k] if x['state']=='Booted'))")
+DEST="id=$UDID"
 TESTS=${*:-$(python3 -c "import json;print(' '.join(s['test'] for s in json.load(open('tutorial/script.json'))['scenes'] if s.get('test')))")}
 
 xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
@@ -43,7 +43,9 @@ while len(done) < len(tests):
         if os.path.exists(f"{d}/{t}.done"): break
         time.sleep(0.1)
     time.sleep(0.3)
-    rec.send_signal(2); rec.wait()
+    rec.send_signal(2)
+    try: rec.wait(timeout=20)
+    except subprocess.TimeoutExpired: rec.kill()
     done.add(t)
     print(f"  ✓ {t}  {os.path.getsize(f'{d}/{t}.mp4')} bytes", flush=True)
 PY
