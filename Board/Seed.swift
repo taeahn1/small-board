@@ -92,7 +92,7 @@ enum Seed {
                           answeredAt: hours(-30), createdAt: day(-3)),
         ]
 
-        let meeting = Meeting(title: "금요일 이사회", date: cal.date(bySettingHour: 21, minute: 0, second: 0, of: day(3))!,
+        let meeting = Meeting(title: "금요일 이사회", date: cal.date(bySettingHour: 21, minute: 0, second: 0, of: NaturalDate.next(weekday: 6, from: today, cal: cal, allowToday: false))!,
                               attendeeIDs: [me.id, bro.id, ji.id, min.id],
                               agenda: [AgendaItem(title: "베타 모집 방식", ownerID: me.id, carried: true),
                                        AgendaItem(title: "형 서비스 가격 실험 결과", ownerID: bro.id)])

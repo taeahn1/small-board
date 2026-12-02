@@ -308,7 +308,7 @@ struct Timeline: View {
                         if i < items.count - 1 { Rectangle().fill(Color(.separator)).frame(width: 1.5).frame(maxHeight: .infinity) }
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(it.0.dueLabel).font(.caption).foregroundStyle(Calendar.current.isDateInToday(it.0) ? .accentColor : .secondary)
+                        Text(it.0.dueLabel).font(.caption).foregroundStyle(Calendar.current.isDateInToday(it.0) ? Color.accentColor : Color.secondary)
                         Text(it.1).font(.subheadline)
                     }
                     .padding(.bottom, 16)

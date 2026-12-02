@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState } from 'react'
+import { Search, Sun, Users, Coffee, Plus, Settings, Moon, ChevronRight } from 'lucide-react'
+import { act, sel, useBoard } from './store'
+import { go, open, useModal, useRoute } from './nav'
+import { Avatar, MenuHost, ToastHost, showMenu } from './ui'
+import { PRESENCE_LABEL } from './types'
+import Today from './views/Today'
+import TrackView from './views/Track'
+import Board from './views/Board'
+import Lounge from './views/Lounge'
+import Modals from './Modals'
+import Onboarding from './views/Onboarding'
+
+export default function App() {
+  const s = useBoard()
+  const route = useRoute()
+  const modal = useModal()
+  const [scrolled, setScrolled] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [onboarded, setOnboarded] = useState(() => localStorage.getItem('small-board/onboarded') === '1' || location.search.includes('demo'))
+
+  // 단축키: ⌘K 명령 · N 새 약속 · C 출근 · 1~4 이동 · ⌘Z 되돌리기(store)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement)?.closest('input, textarea, [contenteditable]')
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(modal?.kind === 'palette' ? null : { kind: 'palette' }); return }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || modal) return
+      const t = s.tracks.find(x => x.ownerIds.includes(s.meId))
+      if (e.key === 'n') { e.preventDefault(); open({ kind: 'add' }) }
+      else if (e.key === 'c') { e.preventDefault(); open(sel.checkedIn(s) ? { kind: 'closeDay' } : { kind: 'checkIn' }) }
+      else if (e.key === '1') go({ view: 'today' })
+      else if (e.key === '2' && t) go({ view: 'track', id: t.id })
+      else if (e.key === '3') go({ view: 'board' })
+      else if (e.key === '4') go({ view: 'lounge' })
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [s, modal])
+
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); setScrolled(false) }, [route])
+
+  if (!onboarded) return <Onboarding done={() => { localStorage.setItem('small-board/onboarded', '1'); setOnboarded(true) }} />
+
+  const me = sel.me(s)
+  const openReviews = sel.inbox(s).filter(r => !r.answeredAt).length
+  const mine = s.tracks.filter(t => t.ownerIds.includes(s.meId))
+  const others = s.tracks.filter(t => !t.ownerIds.includes(s.meId))
+  const track = route.view === 'track' ? sel.track(s, route.id) : undefined
+
+  return (
+    <div className="app">
+      <aside className="side">
+        <button className="ws nav-item" style={{ height: 40, color: 'var(--text)' }} onClick={() => open({ kind: 'settings' })}>
+          <Avatar m={me} size={22} ring={false} />
+          <span className="ws-name">{s.boardName}</span>
+          <Settings size={14} className="faint" />
+        </button>
+        <button className="side-search" onClick={() => open({ kind: 'palette' })}>
+          <Search size={15} /> 검색과 명령 <span className="kbd">⌘K</span>
+        </button>
+        <div className="side-scroll">
+          <Nav on={route.view === 'today'} icon={<Sun size={16} />} label="오늘" onClick={() => go({ view: 'today' })} />
+          <Nav on={route.view === 'board'} icon={<Users size={16} />} label="이사회" onClick={() => go({ view: 'board' })}
+            right={openReviews ? <span className="count">{openReviews}</span> : undefined} />
+          <Nav on={route.view === 'lounge'} icon={<Coffee size={16} />} label="라운지" onClick={() => go({ view: 'lounge' })} />
+
+          <div className="side-h">내 트랙<button onClick={() => open({ kind: 'newTrack' })} aria-label="새 트랙"><Plus size={14} /></button></div>
+          {mine.map(t => (
+            <Nav key={t.id} on={route.view === 'track' && route.id === t.id} icon={<span className="emoji">{t.emoji}</span>} label={t.title}
+              onClick={() => go({ view: 'track', id: t.id })}
+              right={t.resting ? <Moon size={12} className="faint" /> : undefined}
+              onContext={e => showMenu(e, [
+                { label: t.resting ? '쉼 모드 끄기' : '쉼 모드 켜기', icon: <Moon size={14} />, onClick: () => act.toggleRest(t.id) },
+                { label: '마크다운 복사', onClick: () => navigator.clipboard.writeText(act.markdown(t.id)) },
+              ])} />
+          ))}
+          {others.length > 0 && <div className="side-h">멤버 트랙</div>}
+          {others.map(t => (
+            <Nav key={t.id} on={route.view === 'track' && route.id === t.id} icon={<span className="emoji">{t.emoji}</span>} label={t.title}
+              onClick={() => go({ view: 'track', id: t.id })} />
+          ))}
+
+          <div className="side-h">멤버</div>
+          {s.members.map(m => (
+            <button key={m.id} className="nav-item" style={{ height: 34 }} onClick={() => open({ kind: 'member', id: m.id })}
+              onContextMenu={e => m.id !== s.meId && showMenu(e, [
+                { label: '응원하기 👏', onClick: () => act.nudge(m.id, true), disabled: !act.canNudge(m.id) },
+                { label: '콕 찌르기 👉', onClick: () => act.nudge(m.id, false), disabled: !act.canNudge(m.id) },
+              ])}>
+              <Avatar m={m} size={20} />
+              <span className="nav-label" style={{ color: 'var(--text)' }}>{m.id === s.meId ? `${m.name} (나)` : m.name}</span>
+              <span className="faint" style={{ marginLeft: 'auto', fontSize: 12, color: m.presence === 'working' ? 'var(--green)' : undefined }}>
+                {PRESENCE_LABEL[m.presence]}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="side-foot">
+          <button className="btn secondary" style={{ width: '100%' }} onClick={() => open({ kind: 'add' })}>
+            <Plus size={15} /> 새 약속 <span className="kbd" style={{ marginLeft: 6 }}>N</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main">
+        <div className={`topbar ${scrolled ? 'scrolled' : ''}`}>
+          <div className="crumb">
+            {route.view === 'today' && <b>오늘</b>}
+            {route.view === 'board' && <b>이사회</b>}
+            {route.view === 'lounge' && <b>라운지</b>}
+            {track && <><span>{track.ownerIds.includes(s.meId) ? '내 트랙' : '멤버 트랙'}</span><ChevronRight size={13} /><b>{track.emoji} {track.title}</b></>}
+          </div>
+          <div className="spacer" />
+          {route.view === 'lounge' && <button className="btn ghost" onClick={() => open({ kind: 'share' })}><Plus size={15} />소식 공유</button>}
+          {route.view === 'board' && <button className="btn ghost" onClick={() => open({ kind: 'record', recordKind: 'decision' })}><Plus size={15} />결정 기록</button>}
+        </div>
+        <div className="scroll" ref={scrollRef} onScroll={e => setScrolled(e.currentTarget.scrollTop > 4)}>
+          {route.view === 'today' && <Today />}
+          {route.view === 'track' && (track ? <TrackView track={track} key={track.id} /> : <Today />)}
+          {route.view === 'board' && <Board reviewId={route.reviewId} />}
+          {route.view === 'lounge' && <Lounge recordId={route.recordId} />}
+        </div>
+      </main>
+
+      <Modals />
+      <MenuHost />
+      <ToastHost />
+    </div>
+  )
+}
+
+function Nav({ on, icon, label, onClick, right, onContext }: {
+  on: boolean; icon: React.ReactNode; label: string; onClick: () => void; right?: React.ReactNode; onContext?: (e: React.MouseEvent) => void
+}) {
+  return (
+    <button className={`nav-item ${on ? 'on' : ''}`} onClick={onClick} onContextMenu={onContext}>
+      {icon}<span className="nav-label">{label}</span>{right && <span style={{ marginLeft: 'auto', display: 'flex' }}>{right}</span>}
+    </button>
+  )
+}

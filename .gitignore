@@ -11,3 +11,5 @@ shots/
 *.xcodeproj/
 .DS_Store
 secrets/
+node_modules/
+web/node_modules/
