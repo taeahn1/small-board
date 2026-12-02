@@ -72,8 +72,9 @@ export function parseLine(raw: string): Parsed {
 }
 
 /** 입력 한 줄 → 약속. 반환: 만든 개수 */
-export function addLine(raw: string): number {
+export function addLine(raw: string, date?: number): number {
   const p = parseLine(raw)
+  if (date != null) { p.due = startOfDay(date); p.daily = false }
   if (!p.title) return 0
   const trackId = p.tag ? trackForTag(p.tag) : defaultTrackId()
   const today = startOfDay()
@@ -100,6 +101,8 @@ export function moveTo(id: string, b: Bucket) {
   const due = b === 'today' ? today : b === 'tomorrow' ? addDays(today, 1) : b === 'week' ? nextWeekday(5, addDays(today, 2)) : undefined
   act.update(id, { due })
 }
+
+export const setDue = (id: string, date?: number) => act.update(id, { due: date == null ? undefined : startOfDay(date) })
 
 export function askLook(pledgeId: string, to: string) {
   const p = getState().pledges.find(x => x.id === pledgeId)

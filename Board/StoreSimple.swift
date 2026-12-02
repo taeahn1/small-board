@@ -95,8 +95,9 @@ extension Store {
 
     /// 입력 한 줄을 약속으로. 반환: 만든 약속 수
     @discardableResult
-    func addSmart(_ raw: String) -> Int {
-        let p = parse(raw)
+    func addSmart(_ raw: String, date: Date? = nil) -> Int {
+        var p = parse(raw)
+        if let date { p.due = Calendar.current.startOfDay(for: date); p.daily = false }
         guard !p.title.isEmpty else { return 0 }
         remember()
         let trackID = p.tag.map(trackForTag) ?? defaultTrackID
@@ -135,6 +136,16 @@ extension Store {
         guard let i = pledges.firstIndex(where: { $0.id == id }) else { return }
         remember()
         withAnimation(DS.spring) { pledges[i].state = .todo; pledges[i].doneAt = nil }
+        save()
+    }
+
+    /// 구체적인 날짜로 (nil = 나중에)
+    func setDue(_ id: UUID, _ date: Date?) {
+        guard let i = pledges.firstIndex(where: { $0.id == id }) else { return }
+        remember()
+        withAnimation(DS.spring) { pledges[i].due = date.map { Calendar.current.startOfDay(for: $0) } }
+        Haptic.soft()
+        showToast(date.map { "\($0.dueLabel)로 정했어요" } ?? "나중에로 옮겼어요")
         save()
     }
 

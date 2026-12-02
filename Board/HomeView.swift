@@ -6,6 +6,8 @@ struct HomeView: View {
     @Environment(Router.self) private var router
     @State private var expanded: Set<Store.Bucket> = [.today]
     @State private var text = ""
+    @State private var pickedDate: Date?
+    @State private var showPicker = false
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -99,7 +101,15 @@ struct HomeView: View {
     var inputBar: some View {
         let p = store.parse(text)
         return VStack(spacing: 6) {
-            if !text.isEmpty && (p.due != nil || p.daily || p.tag != nil) {
+            if let d = pickedDate {
+                HStack(spacing: 6) {
+                    Button { pickedDate = nil } label: { Chip(text: "\(d.dueLabel) ✕", symbol: "calendar", tint: .orange, selected: true) }
+                        .buttonStyle(.plain)
+                    if let t = p.tag { Chip(text: "#\(t)", tint: .blue, selected: true) }
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+            } else if !text.isEmpty && (p.due != nil || p.daily || p.tag != nil) {
                 HStack(spacing: 6) {
                     if p.daily {
                         Chip(text: "매일 · \((p.until ?? Calendar.current.date(byAdding: .day, value: 6, to: .now)!).dueLabel)까지", symbol: "repeat", tint: .purple, selected: true)
@@ -113,6 +123,11 @@ struct HomeView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(spacing: 10) {
+                Button { showPicker = true } label: {
+                    Image(systemName: "calendar").font(.headline)
+                        .frame(width: 40, height: 44).foregroundStyle(pickedDate == nil ? Color.secondary : Color.orange)
+                }
+                .accessibilityLabel("날짜 고르기").accessibilityIdentifier("datePickerButton")
                 TextField("할 일 적기 · ‘금요일까지’ ‘매일’ ‘#태그’", text: $text)
                     .focused($inputFocused)
                     .submitLabel(.done)
@@ -134,20 +149,65 @@ struct HomeView: View {
         .animation(DS.spring, value: p.tag)
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
         .background(.bar)
+        .sheet(isPresented: $showPicker) {
+            DueDateSheet(initial: pickedDate ?? p.due ?? .now) { pickedDate = $0; inputFocused = true }
+        }
     }
 
     func add() {
         let p = store.parse(text)
-        guard store.addSmart(text) > 0 else { return }
+        guard store.addSmart(text, date: pickedDate) > 0 else { return }
         // 오늘이 아닌 날로 들어갔다면 그 묶음을 펼쳐서 보여 준다
-        if let d = p.due ?? (p.daily ? Date.now : nil) {
+        if let d = pickedDate ?? p.due ?? (p.daily ? Date.now : nil) {
             let b = store.bucket(of: Pledge(trackID: UUID(), ownerID: UUID(), title: "", due: d))
             withAnimation(DS.spring) { _ = expanded.insert(b) }
         } else if !p.daily && p.due == nil {
             // 날짜 없음 = 오늘
         }
         text = ""
+        pickedDate = nil
         inputFocused = true
+    }
+}
+
+// MARK: - 날짜 고르기 시트
+
+struct DueDateSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var date: Date
+    var allowLater = false
+    let onPick: (Date?) -> Void
+    init(initial: Date, allowLater: Bool = false, onPick: @escaping (Date?) -> Void) {
+        _date = State(initialValue: initial); self.allowLater = allowLater; self.onPick = onPick
+    }
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    quick("오늘", 0); quick("내일", 1); quick("이번 주말", NaturalDate.next(weekday: 7, from: .now, cal: .current, allowToday: true))
+                    quick("다음 주", NaturalDate.next(weekday: 2, from: Calendar.current.date(byAdding: .day, value: 1, to: .now)!, cal: .current, allowToday: true))
+                }
+                .padding(.horizontal, 16).padding(.top, 8)
+                DatePicker("날짜", selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                    .padding(.horizontal, 12)
+                Spacer(minLength: 0)
+            }
+            .navigationTitle("날짜 정하기").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("정하기") { onPick(date); dismiss() }.accessibilityIdentifier("confirmDate") }
+                if allowLater { ToolbarItem(placement: .bottomBar) { Button("날짜 없이 나중에") { onPick(nil); dismiss() } } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+    func quick(_ t: String, _ days: Int) -> some View {
+        quick(t, Calendar.current.date(byAdding: .day, value: days, to: .now)!)
+    }
+    func quick(_ t: String, _ d: Date) -> some View {
+        Button { date = d } label: { Chip(text: t, selected: Calendar.current.isDate(date, inSameDayAs: d)) }.buttonStyle(.plain)
     }
 }
 
@@ -158,6 +218,7 @@ struct SimplePledgeRow: View {
     @Environment(Router.self) private var router
     let pledge: Pledge
     let bucket: Store.Bucket
+    @State private var picking = false
 
     var body: some View {
         let done = pledge.state == .done
@@ -223,8 +284,10 @@ struct SimplePledgeRow: View {
                 .tint(bucket == .today ? .orange : .blue)
             }
         }
+        .sheet(isPresented: $picking) { dateSheet }
         .contextMenu {
             if !done {
+                Button { picking = true } label: { Label("날짜 정하기…", systemImage: "calendar.badge.clock") }
                 Menu {
                     ForEach(Store.Bucket.allCases.filter { $0 != bucket }) { b in
                         Button(b.title) { store.move(pledge.id, to: b) }
@@ -241,6 +304,10 @@ struct SimplePledgeRow: View {
             Divider()
             Button(role: .destructive) { store.delete(pledge.id) } label: { Label("삭제", systemImage: "trash") }
         }
+    }
+
+    var dateSheet: some View {
+        DueDateSheet(initial: pledge.due ?? .now, allowLater: true) { store.setDue(pledge.id, $0) }
     }
 
     var metaLine: [(String, Color)] {

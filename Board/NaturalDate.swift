@@ -32,6 +32,17 @@ enum NaturalDate {
             let n = Int(text[r].prefix { $0.isNumber }) ?? 1
             return result(cal.date(byAdding: .day, value: n, to: today)!, r)
         }
+        if let r = text.range(of: #"(\d{1,2})월\s*(\d{1,2})일"# + suffix, options: .regularExpression) {
+            let parts = text[r].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+            if parts.count >= 2 {
+                var c = cal.dateComponents([.year], from: today)
+                c.month = parts[0]; c.day = parts[1]
+                if var d = cal.date(from: c) {
+                    if d < today { d = cal.date(byAdding: .year, value: 1, to: d)! }
+                    return result(d, r)
+                }
+            }
+        }
         if let r = text.range(of: #"(\d{1,2})/(\d{1,2})"# + suffix, options: .regularExpression) {
             let parts = text[r].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
             if parts.count >= 2 {

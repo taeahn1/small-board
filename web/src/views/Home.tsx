@@ -5,7 +5,7 @@ import { open } from '../nav'
 import { Avatar, colorVar, fmtElapsed, showMenu, useTick } from '../ui'
 import { dueLabel, isOverdue, longDate } from '../dates'
 import { PRESENCE_LABEL, type Pledge } from '../types'
-import { BUCKETS, addLine, askLook, bucketOf, moveTo, myPledges, parseLine, quickAnswer, quickComplete, reopen, tagOf, type Bucket } from '../simple'
+import { BUCKETS, addLine, askLook, bucketOf, moveTo, myPledges, parseLine, quickAnswer, quickComplete, reopen, setDue, tagOf, type Bucket } from '../simple'
 
 /** 단순 모드의 메인 화면: 크루 줄 + 약속 묶음(오늘·내일·이번 주·나중에) + 아래 입력창 */
 export default function Home() {
@@ -86,7 +86,10 @@ function Row({ p, bucket }: { p: Pledge; bucket: Bucket }) {
   const focusing = s.focusPledgeId === p.id && !!s.focusStart
   const tag = tagOf(s, p)
   const review = [...s.reviews].reverse().find(r => r.subjectPledgeId === p.id)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const pickDate = () => { const el = dateRef.current; if (el) { el.value = p.due ? toISO(p.due) : toISO(Date.now()); try { el.showPicker() } catch { el.focus() } } }
   const menu = (e: React.MouseEvent) => showMenu(e, [
+    ...(!done ? [{ label: '날짜 정하기…', icon: <Calendar size={14} />, onClick: pickDate }] : []),
     ...(!done ? BUCKETS.filter(b => b.id !== bucket).map(b => ({ label: `${b.title}로 옮기기`, icon: <ArrowRight size={14} />, onClick: () => moveTo(p.id, b.id) })) : []),
     ...(!done ? [{ sep: true, label: '' }, ...s.members.filter(m => m.id !== s.meId).map(m => ({ label: `${m.name}에게 봐 줘`, icon: <Eye size={14} />, onClick: () => askLook(p.id, m.id) }))] : []),
     { sep: true, label: '' },
@@ -110,7 +113,10 @@ function Row({ p, bucket }: { p: Pledge; bucket: Bucket }) {
           {review?.verdict && <span>{review.verdict === 'good' ? '👍' : '✍️'} {sel.member(s, review.toId)?.name}{review.summary ? ` · ${review.summary}` : ''}</span>}
         </div>
       </div>
+      <input ref={dateRef} type="date" tabIndex={-1} style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none', left: 40 }}
+        onChange={e => e.target.value && setDue(p.id, new Date(e.target.value + 'T00:00').getTime())} />
       <div className="acts" style={{ opacity: focusing ? 1 : undefined }}>
+        {!done && <button className="icon-btn" title="날짜 정하기" onClick={pickDate}><Calendar size={14} /></button>}
         {!done && bucket !== 'today' && <button className="icon-btn" title="오늘로" onClick={() => moveTo(p.id, 'today')}><ArrowUp size={15} /></button>}
         {!done && bucket === 'today' && <button className="icon-btn" title="내일로" onClick={() => moveTo(p.id, 'tomorrow')}><ArrowRight size={15} /></button>}
         {!done && bucket === 'today' && (focusing
@@ -137,27 +143,42 @@ function FocusBar() {
 
 function InputBar({ onAdded }: { onAdded: (b: Bucket) => void }) {
   const [text, setText] = useState('')
+  const [picked, setPicked] = useState<number | undefined>()
   const ref = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
   const p = parseLine(text)
   const submit = () => {
     if (!text.trim()) return
     const parsed = parseLine(text)
-    if (addLine(text) > 0) {
-      const b = parsed.daily ? 'today' : bucketOf({ due: parsed.due ?? Date.now() } as Pledge)
-      onAdded(b); setText('')
+    if (addLine(text, picked) > 0) {
+      const b = picked != null ? bucketOf({ due: picked } as Pledge) : parsed.daily ? 'today' : bucketOf({ due: parsed.due ?? Date.now() } as Pledge)
+      onAdded(b); setText(''); setPicked(undefined)
     }
   }
   return (
     <div style={{ position: 'sticky', bottom: 0, background: 'linear-gradient(transparent, var(--bg) 30%)', paddingTop: 18 }}>
       <div style={{ maxWidth: 860, margin: '0 auto', padding: '0 48px 22px' }}>
-        {text && (p.due != null || p.daily || p.tag) && (
+        {picked != null && (
+          <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+            <button className="chip on" style={{ color: 'var(--orange)', background: 'color-mix(in srgb, var(--orange) 12%, transparent)' }} onClick={() => setPicked(undefined)} title="날짜 지우기">
+              <Calendar size={12} />{dueLabel(picked)} ✕</button>
+            {p.tag && <span className="chip on">#{p.tag}</span>}
+          </div>
+        )}
+        {picked == null && text && (p.due != null || p.daily || p.tag) && (
           <div className="row" style={{ gap: 6, marginBottom: 8, animation: 'fadeIn .15s' }}>
             {p.daily && <span className="chip on" style={{ color: 'var(--purple)', background: 'color-mix(in srgb, var(--purple) 12%, transparent)' }}><Repeat size={12} />매일 · {p.until ? dueLabel(p.until) : '7일'}까지</span>}
             {!p.daily && p.due != null && <span className="chip on" style={{ color: 'var(--orange)', background: 'color-mix(in srgb, var(--orange) 12%, transparent)' }}><Calendar size={12} />{dueLabel(p.due)}</span>}
             {p.tag && <span className="chip on">#{p.tag}</span>}
           </div>
         )}
-        <div className="row" style={{ background: 'var(--bg-elev)', boxShadow: 'var(--shadow-pop)', borderRadius: 14, padding: '6px 6px 6px 18px' }}>
+        <div className="row" style={{ background: 'var(--bg-elev)', boxShadow: 'var(--shadow-pop)', borderRadius: 14, padding: '6px 6px 6px 8px', position: 'relative' }}>
+          <button className="icon-btn" title="날짜 고르기" style={{ width: 36, height: 36, color: picked != null ? 'var(--orange)' : undefined }}
+            onClick={() => { const el = dateRef.current; if (el) { el.value = toISO(picked ?? p.due ?? Date.now()); try { el.showPicker() } catch { el.focus() } } }}>
+            <Calendar size={17} />
+          </button>
+          <input ref={dateRef} type="date" tabIndex={-1} style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none', left: 20, bottom: 0 }}
+            onChange={e => { if (e.target.value) { setPicked(new Date(e.target.value + 'T00:00').getTime()); ref.current?.focus() } }} />
           <input ref={ref} autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="할 일 적기 · ‘금요일까지’ ‘매일’ ‘#태그’"
             style={{ flex: 1, border: 0, background: 'none', height: 40, fontSize: 15 }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit(); if (e.key === 'Escape') { setText(''); ref.current?.blur() } }} />
@@ -167,5 +188,7 @@ function InputBar({ onAdded }: { onAdded: (b: Bucket) => void }) {
     </div>
   )
 }
+
+const toISO = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 export { colorVar }

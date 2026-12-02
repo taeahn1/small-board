@@ -56,7 +56,7 @@ export function parseNatural(text: string, cycleEnd?: number): Parsed | null {
   if ((m = hit('이번 ?사이클')) && cycleEnd) return res(startOfDay(cycleEnd), m)
   if ((m = hit('이번 ?주말'))) return res(nextWeekday(6, today), m)
   if ((m = text.match(/(\d{1,2})일 ?(뒤|후)/))) return res(addDays(today, +m[1]), m)
-  if ((m = text.match(new RegExp('(\\d{1,2})/(\\d{1,2})' + suffix)))) {
+  if ((m = text.match(new RegExp('(\\d{1,2})월\\s*(\\d{1,2})일' + suffix))) || (m = text.match(new RegExp('(\\d{1,2})/(\\d{1,2})' + suffix)))) {
     const d = new Date(today); d.setMonth(+m[1] - 1, +m[2])
     let t = d.getTime(); if (t < today) { d.setFullYear(d.getFullYear() + 1); t = d.getTime() }
     return res(t, m)
