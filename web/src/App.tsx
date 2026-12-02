@@ -11,10 +11,13 @@ import Board from './views/Board'
 import Lounge from './views/Lounge'
 import Modals from './Modals'
 import Onboarding from './views/Onboarding'
+import Home from './views/Home'
+import { useAdvanced } from './simple'
 
 export default function App() {
   const s = useBoard()
   const route = useRoute()
+  const advanced = useAdvanced()
   const modal = useModal()
   const [scrolled, setScrolled] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -77,12 +80,18 @@ export default function App() {
         </button>
         <div className="side-scroll">
           <Nav on={route.view === 'today'} icon={<Sun size={16} />} label="오늘" onClick={() => go({ view: 'today' })} />
-          <Nav on={route.view === 'board'} icon={<Users size={16} />} label="이사회" onClick={() => go({ view: 'board' })}
-            right={openReviews ? <span className="count">{openReviews}</span> : undefined} />
-          <Nav on={route.view === 'lounge'} icon={<Coffee size={16} />} label="라운지" onClick={() => go({ view: 'lounge' })} />
+          {advanced && <Nav on={route.view === 'board'} icon={<Users size={16} />} label="이사회" onClick={() => go({ view: 'board' })}
+            right={openReviews ? <span className="count">{openReviews}</span> : undefined} />}
+          <Nav on={route.view === 'lounge'} icon={<Coffee size={16} />} label={advanced ? '라운지' : '공유'} onClick={() => go({ view: 'lounge' })} />
 
-          <div className="side-h">내 트랙<button onClick={() => open({ kind: 'newTrack' })} aria-label="새 트랙"><Plus size={14} /></button></div>
-          {mine.map(t => (
+          {!advanced && mine.filter(t => t.title !== '내 일').length > 0 && <div className="side-h">태그</div>}
+          {!advanced && mine.filter(t => t.title !== '내 일').map(t => (
+            <Nav key={t.id} on={route.view === 'track' && route.id === t.id} icon={<span className="emoji" style={{ color: 'var(--accent)' }}>#</span>} label={t.title}
+              onClick={() => go({ view: 'track', id: t.id })} />
+          ))}
+
+          {advanced && <div className="side-h">내 트랙<button onClick={() => open({ kind: 'newTrack' })} aria-label="새 트랙"><Plus size={14} /></button></div>}
+          {advanced && mine.map(t => (
             <Nav key={t.id} on={route.view === 'track' && route.id === t.id} icon={<span className="emoji">{t.emoji}</span>} label={t.title}
               onClick={() => go({ view: 'track', id: t.id })}
               right={t.resting ? <Moon size={12} className="faint" /> : undefined}
@@ -91,13 +100,13 @@ export default function App() {
                 { label: '마크다운 복사', onClick: () => navigator.clipboard.writeText(act.markdown(t.id)) },
               ])} />
           ))}
-          {others.length > 0 && <div className="side-h">멤버 트랙</div>}
-          {others.map(t => (
+          {advanced && others.length > 0 && <div className="side-h">멤버 트랙</div>}
+          {advanced && others.map(t => (
             <Nav key={t.id} on={route.view === 'track' && route.id === t.id} icon={<span className="emoji">{t.emoji}</span>} label={t.title}
               onClick={() => go({ view: 'track', id: t.id })} />
           ))}
 
-          <div className="side-h">멤버</div>
+          <div className="side-h">{advanced ? '멤버' : '크루'}</div>
           {s.members.map(m => (
             <button key={m.id} className="nav-item" style={{ height: 34 }} onClick={() => open({ kind: 'member', id: m.id })}
               onContextMenu={e => m.id !== s.meId && showMenu(e, [
@@ -112,11 +121,11 @@ export default function App() {
             </button>
           ))}
         </div>
-        <div className="side-foot">
+        {advanced && <div className="side-foot">
           <button className="btn secondary" style={{ width: '100%' }} onClick={() => open({ kind: 'add' })}>
             <Plus size={15} /> 새 약속 <span className="kbd" style={{ marginLeft: 6 }}>N</span>
           </button>
-        </div>
+        </div>}
       </aside>
 
       <main className="main">
@@ -124,18 +133,18 @@ export default function App() {
           <div className="crumb">
             {route.view === 'today' && <b>오늘</b>}
             {route.view === 'board' && <b>이사회</b>}
-            {route.view === 'lounge' && <b>라운지</b>}
+            {route.view === 'lounge' && <b>{advanced ? '라운지' : '공유'}</b>}
             {track && <><span>{track.ownerIds.includes(s.meId) ? '내 트랙' : '멤버 트랙'}</span><ChevronRight size={13} /><b>{track.emoji} {track.title}</b></>}
           </div>
           <div className="spacer" />
-          {route.view === 'lounge' && <button className="btn ghost" onClick={() => open({ kind: 'share' })}><Plus size={15} />소식 공유</button>}
+          {route.view === 'lounge' && <button className="btn ghost" onClick={() => open({ kind: 'share' })}><Plus size={15} />{advanced ? '소식 공유' : '링크 공유'}</button>}
           {route.view === 'board' && <button className="btn ghost" onClick={() => open({ kind: 'record', recordKind: 'decision' })}><Plus size={15} />결정 기록</button>}
         </div>
         <div className="scroll" ref={scrollRef} onScroll={e => setScrolled(e.currentTarget.scrollTop > 4)}>
-          {route.view === 'today' && <Today />}
+          {route.view === 'today' && (advanced ? <Today /> : <Home />)}
           {route.view === 'track' && (track ? <TrackView track={track} key={track.id} /> : <Today />)}
           {route.view === 'board' && <Board reviewId={route.reviewId} />}
-          {route.view === 'lounge' && <Lounge recordId={route.recordId} />}
+          {route.view === 'lounge' && <Lounge recordId={route.recordId} simple={!advanced} />}
         </div>
       </main>
 

@@ -9,18 +9,18 @@ import { RECORD_LABEL, type BoardRecord } from '../types'
 const ts = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 const jump = (url: string, t?: number) => (t == null ? url : url + (url.includes('?') ? '&' : '?') + `t=${t}`)
 
-export default function Lounge({ recordId }: { recordId?: string }) {
+export default function Lounge({ recordId, simple = false }: { recordId?: string; simple?: boolean }) {
   const [tab, setTab] = useState<'feed' | 'disc' | 'writing'>('feed')
   if (recordId) return <RecordDetail id={recordId} />
   return (
     <div className="page">
-      <h1 className="h1">라운지</h1>
-      <div className="sub">실행과 별개로, 같이 생각을 키우는 곳이에요.</div>
-      <div className="tabs">
+      <h1 className="h1">{simple ? '공유' : '라운지'}</h1>
+      <div className="sub">{simple ? '좋은 글과 영상을 왜 공유하는지 한 줄과 함께 나눠요.' : '실행과 별개로, 같이 생각을 키우는 곳이에요.'}</div>
+      {simple ? <div style={{ height: 24 }} /> : <div className="tabs">
         <button className={`tab ${tab === 'feed' ? 'on' : ''}`} onClick={() => setTab('feed')}>소식</button>
         <button className={`tab ${tab === 'disc' ? 'on' : ''}`} onClick={() => setTab('disc')}>독서·영상 토론</button>
         <button className={`tab ${tab === 'writing' ? 'on' : ''}`} onClick={() => setTab('writing')}>글</button>
-      </div>
+      </div>}
       {tab === 'feed' && <Feed />}
       {tab === 'disc' && <Discussions />}
       {tab === 'writing' && <Writings />}

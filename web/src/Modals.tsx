@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calendar, Link2, AlignLeft, Sunrise, Moon, Check as CheckIcon, X, Search, Sun, Users, Coffee, Plus, Play, Lock, Timer } from 'lucide-react'
 import { act, demo, getState, sel, useBoard } from './store'
 import { deleteAccount, inviteLink, myBoards, session, signOut, type BoardRow } from './supabase'
+import { setAdvanced, useAdvanced } from './simple'
 import { go, open, useModal, type ModalRoute } from './nav'
 import { Avatar, Modal, Ring, colorVar, fmtElapsed, useTick } from './ui'
 import { PledgeItem } from './views/Today'
@@ -431,6 +432,7 @@ function SettingsModal({ close }: P) {
         <div className="label">이사회 이름</div>
         <input className="field" value={board} onChange={e => setBoard(e.target.value)} />
         {!demo && <Account />}
+        <AdvancedToggle />
         <div className="label">데이터는 우리 것</div>
         <button className="btn secondary" onClick={() => {
           const md = getState().tracks.map(t => act.markdown(t.id)).join('\n\n---\n\n')
@@ -468,6 +470,17 @@ function Account() {
           <button className="btn ghost" onClick={() => setConfirmDel(false)}>취소</button>
           <button className="btn primary" style={{ background: 'var(--red)' }} onClick={() => deleteAccount()}>영구 삭제</button></>}
     </div>
+  </>
+}
+
+function AdvancedToggle() {
+  const adv = useAdvanced()
+  return <>
+    <div className="label">고급 기능</div>
+    <label className="row" style={{ gap: 10, cursor: 'pointer' }}>
+      <input type="checkbox" checked={adv} onChange={e => setAdvanced(e.target.checked)} />
+      <span>트랙 · 목표 · 정기 이사회 · 라운지 켜기 <span className="faint">(처음엔 꺼 두는 걸 추천해요)</span></span>
+    </label>
   </>
 }
 
