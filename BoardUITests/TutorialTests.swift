@@ -14,7 +14,7 @@ final class TutorialTests: XCTestCase {
         continueAfterFailure = true
         executionTimeAllowance = 300
         app = XCUIApplication()
-        app.launchArguments = ["-demo", "-onboarded"]
+        app.launchArguments = ["-demo", "-onboarded", "-simple"]
         // 알림 권한 팝업이 화면을 가리지 않게
         addUIInterruptionMonitor(withDescription: "alerts") { alert in
             for label in ["Allow", "허용", "Don’t Allow", "허용 안 함"] where alert.buttons[label].exists { alert.buttons[label].tap(); return true }
@@ -264,6 +264,85 @@ final class TutorialTests: XCTestCase {
         pause(0.6)
         tap(button("profileButton"), wait: 2.4)
         scroll(up: true, wait: 2.0)
+        end()
+    }
+
+    // MARK: - 단순 모드 장면 (튜토리얼 v2)
+
+    var input: XCUIElement { app.textFields["pledgeInput"] }
+
+    func testSimpleAdd() {
+        start()
+        pause(1.0)
+        tap(input, wait: 0.5)
+        type(input, "금요일까지 #수학앱 가격 실험 정리", wait: 2.0)
+        tap(button("addButton"), wait: 1.2)
+        type(input, "내일 랜딩 카피 다듬기", wait: 1.4)
+        tap(button("addButton"), wait: 1.2)
+        app.swipeDown(velocity: .fast); pause(0.8)
+        end(1.0)
+    }
+
+    func testSimpleDaily() {
+        start()
+        pause(0.8)
+        tap(input, wait: 0.4)
+        type(input, "매일 기출 30문제 일요일까지", wait: 2.0)
+        tap(button("addButton"), wait: 2.0)
+        app.swipeDown(velocity: .fast); pause(0.6)
+        scroll(up: true, wait: 1.0)
+        tap(button("bucket-내일"), wait: 1.6)
+        tap(button("bucket-이번 주"), wait: 2.0)
+        end()
+    }
+
+    func testSimpleComplete() {
+        start()
+        pause(1.0)
+        tap(button("check-대기자 폼 배포"), wait: 2.0)
+        tap(button("undoButton"), wait: 1.6)
+        tap(button("check-대기자 폼 배포"), wait: 1.6)
+        let row = app.cells.containing(.staticText, identifier: "학부모 인터뷰 2명").firstMatch
+        swipe(row, left: true, wait: 2.0)
+        end()
+    }
+
+    func testSimpleFocus() {
+        start()
+        pause(1.0)
+        tap(button("start-온보딩 3단계 화면 완성"), wait: 4.0)
+        tap(button("focusStop"), wait: 1.2)
+        tap(app.buttons["완료"].firstMatch, wait: 2.0)
+        end()
+    }
+
+    func testSimpleCrew() {
+        start()
+        pause(1.0)
+        tap(button("member-형"), wait: 3.0)
+        close()
+        longPress(button("member-지윤"), wait: 1.6)
+        tap(app.buttons["응원하기 👏"].firstMatch, wait: 2.0)
+        end()
+    }
+
+    func testSimpleLook() {
+        start()
+        pause(0.8)
+        let title = app.staticTexts["학부모 인터뷰 2명"].firstMatch
+        longPress(title, wait: 1.6)
+        tap(app.buttons["봐 줘"].firstMatch, wait: 1.2)
+        tap(app.buttons["형"].firstMatch, wait: 2.0)
+        scroll(up: true, wait: 1.0)
+        tap(button("good-가격 페이지 카피"), wait: 2.0)
+        end()
+    }
+
+    func testSimpleSettings() {
+        start()
+        pause(0.6)
+        tap(button("profileButton"), wait: 2.2)
+        scroll(up: true, wait: 2.4)
         end()
     }
 }
