@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Users, Plus } from 'lucide-react'
 import { act, connectBoard, getState, sel } from '../store'
-import { createBoard, joinBoard, myBoards, sendCode, session, signOut, verifyCode, type BoardRow } from '../supabase'
+import { createBoard, joinBoard, myBoards, onAuth, sendCode, session, signOut, verifyCode, type BoardRow } from '../supabase'
 import { KIND, type MemberColor, type TrackKind } from '../types'
 
 const COLORS: MemberColor[] = ['blue', 'green', 'orange', 'pink', 'purple', 'teal', 'indigo', 'red']
@@ -23,6 +23,8 @@ export default function Onboarding({ done }: { done: () => void }) {
   const codeRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (step === 'board') myBoards().then(setBoards) }, [step])
+  // 메일 링크로 돌아오면 세션이 생긴다 → 이사회 단계로
+  useEffect(() => onAuth(() => { if (session && (step === 'email' || step === 'code')) setStep('board') }), [step])
   useEffect(() => { if (step === 'code') codeRef.current?.focus() }, [step])
 
   const run = async (f: () => Promise<void>) => { setBusy(true); setErr(''); try { await f() } catch (e: any) { setErr(e?.message ?? '문제가 생겼어요') } finally { setBusy(false) } }
@@ -59,8 +61,8 @@ export default function Onboarding({ done }: { done: () => void }) {
         </>}
 
         {step === 'code' && <>
-          <h2 style={{ margin: 0, fontSize: 22 }}>메일로 받은 코드</h2>
-          <p className="muted">{email}로 6자리 코드를 보냈어요.</p>
+          <h2 style={{ margin: 0, fontSize: 22 }}>메일을 확인해 주세요</h2>
+          <p className="muted">{email}로 로그인 메일을 보냈어요. 메일의 링크를 누르면 바로 로그인돼요.<br />메일에 6자리 코드가 있다면 아래에 입력해도 돼요.</p>
           <input ref={codeRef} className="field num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000"
             style={{ height: 52, fontSize: 26, letterSpacing: '0.4em', textAlign: 'center', fontWeight: 600 }} value={code}
             onChange={e => {

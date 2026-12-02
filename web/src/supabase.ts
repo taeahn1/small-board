@@ -16,7 +16,12 @@ export const onAuth = (f: () => void) => { authListeners.add(f); return () => { 
 export const authReady = supabase.auth.getSession().then(r => { session = r.data.session; authListeners.forEach(f => f()) })
 supabase.auth.onAuthStateChange((_e, s) => { session = s; authListeners.forEach(f => f()) })
 
-export const sendCode = (email: string) => supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } })
+/** 로그인 메일 보내기. 기본 메일에는 로그인 링크가 들어 있고, 누르면 이 웹으로 돌아와 자동 로그인된다.
+ *  (메일 템플릿에 {{ .Token }}이 있으면 6자리 코드로도 로그인 가능 — 커스텀 SMTP 설정 후) */
+export const sendCode = (email: string) => supabase.auth.signInWithOtp({
+  email: email.trim(),
+  options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname },
+})
 export const verifyCode = (email: string, token: string) => supabase.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' })
 export const signOut = () => supabase.auth.signOut()
 

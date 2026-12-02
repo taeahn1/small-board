@@ -81,8 +81,14 @@ struct AuthView: View {
 
     var codeStep: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("메일로 받은 코드").font(.title.bold()).padding(.top, 40)
-            Text("\(email)로 6자리 코드를 보냈어요.").foregroundStyle(.secondary)
+            Image(systemName: "envelope.badge").font(.system(size: 44)).foregroundStyle(.tint).padding(.top, 40)
+            Text("메일을 확인해 주세요").font(.title.bold())
+            Text("\(email)로 로그인 메일을 보냈어요.\n이 아이폰에서 메일을 열고 링크를 누르면 바로 로그인돼요.").foregroundStyle(.secondary)
+            Button { if let u = URL(string: "message://") { UIApplication.shared.open(u) } } label: {
+                Label("메일 앱 열기", systemImage: "envelope.open").font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            Text("메일에 6자리 코드가 있다면 아래에 입력해도 돼요.").font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
             TextField("000000", text: $code)
                 .keyboardType(.numberPad).textContentType(.oneTimeCode)
                 .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -104,7 +110,7 @@ struct AuthView: View {
             }
             .font(.subheadline)
         }
-        .onAppear { focus = .code }
+        .onChange(of: Sync.shared.isSignedIn) { _, signedIn in if signedIn { step = .board } }
     }
 
     // MARK: 이사회

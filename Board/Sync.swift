@@ -41,8 +41,31 @@ final class Sync {
 
     // MARK: - 로그인
 
+    /// 로그인 메일 보내기. 메일의 링크를 누르면 smallboard://auth-callback#access_token=… 으로 앱이 열린다.
     func sendCode(email: String) async throws {
-        _ = try await request("auth/v1/otp", body: ["email": AnyEncodable(email.trimmingCharacters(in: .whitespaces)), "create_user": AnyEncodable(true)], auth: false)
+        _ = try await request("auth/v1/otp?redirect_to=smallboard://auth-callback",
+                              body: ["email": AnyEncodable(email.trimmingCharacters(in: .whitespaces)), "create_user": AnyEncodable(true)], auth: false)
+    }
+
+    /// 메일 링크로 앱이 열렸을 때: URL 조각의 토큰으로 세션을 만든다
+    func handleAuthCallback(_ url: URL) async throws {
+        let frag = url.fragment ?? URLComponents(url: url, resolvingAgainstBaseURL: false)?.query ?? ""
+        var p: [String: String] = [:]
+        for kv in frag.split(separator: "&") {
+            let parts = kv.split(separator: "=", maxSplits: 1).map { String($0).removingPercentEncoding ?? String($0) }
+            if parts.count == 2 { p[parts[0]] = parts[1] }
+        }
+        if let err = p["error_description"] { throw HTTPError(code: 400, body: err.replacingOccurrences(of: "+", with: " ")) }
+        guard let access = p["access_token"], let refresh = p["refresh_token"] else { throw HTTPError(code: 400, body: "로그인 링크가 올바르지 않아요") }
+        // 사용자 정보
+        var r = URLRequest(url: URL(string: "auth/v1/user", relativeTo: baseURL)!)
+        r.setValue(anonKey, forHTTPHeaderField: "apikey")
+        r.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+        let (d, _) = try await URLSession.shared.data(for: r)
+        struct U: Decodable { let id: String; let email: String? }
+        let u = try JSONDecoder().decode(U.self, from: d)
+        session = Session(accessToken: access, refreshToken: refresh, expiresAt: Date().addingTimeInterval((Double(p["expires_in"] ?? "3600") ?? 3600) - 60),
+                          userID: u.id.lowercased(), email: u.email)
     }
     func verify(email: String, code: String) async throws {
         let d = try await request("auth/v1/verify", body: ["type": "email", "email": email.trimmingCharacters(in: .whitespaces), "token": code], auth: false)

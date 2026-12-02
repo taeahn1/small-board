@@ -96,6 +96,11 @@ final class Router {
         case "complete":
             if let s = q.first(where: { $0.name == "id" })?.value, let id = UUID(uuidString: s) { tab = .today; sheet = .complete(id) }
         case "share": tab = .lounge; sheet = .shareLink
+        case "auth-callback":
+            Task { @MainActor in
+                do { try await Sync.shared.handleAuthCallback(url) } catch { store.showToast(error.localizedDescription) }
+                store.signedInGate.toggle()
+            }
         case "join":
             guard let c = q.first(where: { $0.name == "c" })?.value else { break }
             if Sync.shared.isSignedIn, let uid = Sync.shared.userID {
