@@ -164,22 +164,20 @@ final class TutorialTests: XCTestCase {
     }
 
     func testTutorialTracks() {
-        tap(app.tabBars.buttons["트랙"], wait: 0.6)
         start()
-        pause(2.0)
+        pause(1.2)
         tap(button("track-수학 과외 앱"), wait: 2.6)
-        scroll(up: true, wait: 1.6)
+        scroll(up: true, wait: 1.4)
         scroll(up: false, wait: 0.6)
         tap(app.buttons["목표"].firstMatch, wait: 2.6)
-        tap(app.buttons["타임라인"].firstMatch, wait: 2.4)
+        tap(app.buttons["기록"].firstMatch, wait: 2.0)
         end()
     }
 
     func testTutorialNewTrack() {
-        tap(app.tabBars.buttons["트랙"], wait: 0.6)
         start()
         pause(0.8)
-        tap(button("plusButton"), wait: 2.4)
+        tap(button("newTrackChip"), wait: 2.4)
         tap(button("template-exam"), wait: 1.4)
         let t = app.textFields["trackTitle"]
         tap(t, wait: 0.3)
