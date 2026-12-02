@@ -25,16 +25,8 @@ struct HomeView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
 
-                let asks = store.inbox.filter(\.isOpen)
-                if !asks.isEmpty {
-                    Section {
-                        ForEach(asks) { r in AskRow(review: r) }
-                    } header: {
-                        Text("봐 줘 · \(asks.count)").font(.subheadline.weight(.semibold)).textCase(nil)
-                    }
-                }
-
                 ForEach(Store.Bucket.allCases) { b in
+                    if b == .tomorrow { asksSection }
                     let items = store.myPledges(in: b)
                     if b == .today || !items.isEmpty {
                         Section {
@@ -88,6 +80,18 @@ struct HomeView: View {
             }
             .safeAreaInset(edge: .bottom) { inputBar }
             .sheet(item: $router.sheet) { SheetHost(route: $0) }
+        }
+    }
+
+    /// 크루가 '봐 줘' 한 것 — 오늘 목록 바로 아래
+    @ViewBuilder var asksSection: some View {
+        let asks = store.inbox.filter(\.isOpen)
+        if !asks.isEmpty {
+            Section {
+                ForEach(asks) { r in AskRow(review: r) }
+            } header: {
+                Text("크루가 봐 달래요 · \(asks.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).textCase(nil)
+            }
         }
     }
 

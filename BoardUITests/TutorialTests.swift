@@ -15,6 +15,11 @@ final class TutorialTests: XCTestCase {
         executionTimeAllowance = 300
         app = XCUIApplication()
         app.launchArguments = ["-demo", "-onboarded"]
+        // 알림 권한 팝업이 화면을 가리지 않게
+        addUIInterruptionMonitor(withDescription: "alerts") { alert in
+            for label in ["Allow", "허용", "Don’t Allow", "허용 안 함"] where alert.buttons[label].exists { alert.buttons[label].tap(); return true }
+            return false
+        }
         app.launch()
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let path = "\(dir)/\(name.components(separatedBy: " ").last!.trimmingCharacters(in: CharacterSet(charactersIn: "]"))).jsonl"

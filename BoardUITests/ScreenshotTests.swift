@@ -19,6 +19,11 @@ final class ScreenshotTests: XCTestCase {
     func launch(_ args: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = args
+        // 알림 권한 팝업이 화면을 가리지 않게
+        addUIInterruptionMonitor(withDescription: "alerts") { alert in
+            for label in ["Allow", "허용", "Don’t Allow", "허용 안 함"] where alert.buttons[label].exists { alert.buttons[label].tap(); return true }
+            return false
+        }
         app.launch()
         return app
     }
