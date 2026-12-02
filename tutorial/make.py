@@ -177,6 +177,60 @@ def card_layer(scene, text):
     return L
 
 
+def diagram_layer(scene, active: int, text: str):
+    """한눈에 보기: 단계 카드가 한 줄로, 지금 단계만 강조. active = 지금 읽는 문장 번호"""
+    L = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(L)
+    tf = font("ExtraBold", 64)
+    tw = d.textlength(scene["title"], font=tf)
+    d.text(((W - tw) / 2, 170), scene["title"], font=tf, fill=INK + (255,))
+    steps = scene["diagram"]
+    n = len(steps)
+    cw, ch, gap = 270, 230, 62
+    x0 = (W - (n * cw + (n - 1) * gap)) / 2
+    y0 = 360
+    for i, st in enumerate(steps):
+        x = x0 + i * (cw + gap)
+        on, done = i == active, i < active
+        if on:
+            box, fg, sub, num_bg, num_fg = ACCENT, (255, 255, 255), (220, 230, 255), (255, 255, 255), ACCENT
+        elif done:
+            box, fg, sub, num_bg, num_fg = (255, 255, 255), INK, INK3, ACCENT, (255, 255, 255)
+        else:
+            box, fg, sub, num_bg, num_fg = (236, 236, 233), (170, 169, 165), (190, 189, 185), (222, 222, 219), (170, 169, 165)
+        if on:   # 은은한 그림자
+            sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            ImageDraw.Draw(sh).rounded_rectangle([x, y0 + 18, x + cw, y0 + ch + 18], radius=30, fill=ACCENT + (90,))
+            L.alpha_composite(sh.filter(ImageFilter.GaussianBlur(24)))
+            d = ImageDraw.Draw(L)
+        d.rounded_rectangle([x, y0, x + cw, y0 + ch], radius=30, fill=box + (255,),
+                            outline=(225, 225, 222, 255) if done else None, width=2)
+        d.ellipse([x + 28, y0 + 28, x + 76, y0 + 76], fill=num_bg + (255,))
+        nf = font("Bold", 26); nw = d.textlength(str(i + 1), font=nf)
+        d.text((x + 52 - nw / 2, y0 + 36), str(i + 1), font=nf, fill=num_fg + (255,))
+        lf = font("ExtraBold", 44 if len(st["label"]) <= 4 else 36)
+        d.text((x + 28, y0 + 100), st["label"], font=lf, fill=fg + (255,))
+        d.text((x + 28, y0 + 160), st["sub"], font=font("Medium", 27), fill=sub + (255,))
+        if i < n - 1:   # 화살표
+            ax, ay = x + cw + 12, y0 + ch / 2
+            col = (ACCENT if i < active else (205, 205, 201)) + (255,)
+            d.line([ax, ay, ax + gap - 24, ay], fill=col, width=5)
+            d.polygon([(ax + gap - 24, ay - 11), (ax + gap - 10, ay), (ax + gap - 24, ay + 11)], fill=col)
+    # 지금 단계 예시 칩
+    if 0 <= active < n and steps[active].get("eg"):
+        eg = steps[active]["eg"]; ef = font("SemiBold", 28)
+        ew = d.textlength(eg, font=ef) + 44
+        cx = x0 + active * (cw + gap) + cw / 2
+        d.rounded_rectangle([cx - ew / 2, y0 + ch + 30, cx + ew / 2, y0 + ch + 82], radius=26, fill=(255, 255, 255, 255), outline=(225, 225, 222, 255), width=2)
+        d.text((cx - ew / 2 + 22, y0 + ch + 40), eg, font=ef, fill=INK2 + (255,))
+    # 아래 자막
+    f = font("Medium", 40); y = 790
+    for line in wrap(d, text, f, 1300):
+        lw = d.textlength(line, font=f)
+        d.text(((W - lw) / 2, y), line, font=f, fill=INK2 + (255,)); y += 60
+    return L
+
+
 def ease(t): return 1 - (1 - min(1, max(0, t))) ** 3
 
 
@@ -265,7 +319,10 @@ def build_scene(scene, idx, total, canvas: Image.Image, out: Path):
     dur = alen + LEAD + TAIL
     n = math.ceil(dur * FPS)
 
-    layers = {i: (card_layer(scene, s) if card else caption_layer(scene, idx, total, s)) for i, s in enumerate(sents)}
+    if scene.get("diagram"):
+        layers = {i: diagram_layer(scene, i, s) for i, s in enumerate(sents)}
+    else:
+        layers = {i: (card_layer(scene, s) if card else caption_layer(scene, idx, total, s)) for i, s in enumerate(sents)}
     base = canvas.convert("RGBA")
     if phone: base.alpha_composite(phone.frame_layer)
     base_np = np.asarray(base.convert("RGB"), dtype=np.uint8)
