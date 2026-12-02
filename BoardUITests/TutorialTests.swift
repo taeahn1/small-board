@@ -345,4 +345,15 @@ final class TutorialTests: XCTestCase {
         scroll(up: true, wait: 2.4)
         end()
     }
+
+    func testSimpleShare() {
+        start()
+        pause(0.6)
+        tap(app.tabBars.buttons["공유"], wait: 2.4)
+        scroll(up: true, wait: 1.4)
+        scroll(up: false, wait: 0.6)
+        tap(button("plusButton"), wait: 2.4)
+        close()
+        end()
+    }
 }

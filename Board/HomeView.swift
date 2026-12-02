@@ -79,7 +79,6 @@ struct HomeView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { inputBar }
-            .sheet(item: $router.sheet) { SheetHost(route: $0) }
         }
     }
 

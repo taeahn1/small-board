@@ -6,13 +6,16 @@ struct LoungeView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
     @State private var filter = 0
+    var simple = false   // 단순 모드: '공유' 탭 = 소식만
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Picker("", selection: $filter) { Text("소식").tag(0); Text("토론").tag(1); Text("글").tag(2) }
-                        .pickerStyle(.segmented)
+                    if !simple {
+                        Picker("", selection: $filter) { Text("소식").tag(0); Text("토론").tag(1); Text("글").tag(2) }
+                            .pickerStyle(.segmented)
+                    }
                     switch filter {
                     case 0: feed
                     case 1: discussions
@@ -23,7 +26,7 @@ struct LoungeView: View {
                 .animation(DS.spring, value: filter)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("라운지")
+            .navigationTitle(simple ? "공유" : "라운지")
             .navigationDestination(for: UUID.self) { RecordDetailView(recordID: $0) }
             .tabChrome(.shareLink)
         }

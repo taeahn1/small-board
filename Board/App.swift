@@ -141,7 +141,11 @@ struct RootView: View {
             if needsAuth {
                 AuthView()
             } else if store.onboarded && !advanced {
-                HomeView()          // 단순 모드: 한 화면
+                TabView(selection: $router.tab) {     // 단순 모드: 오늘 · 공유
+                    HomeView().tabItem { Label("오늘", systemImage: "checklist") }.tag(Tab.today)
+                    LoungeView(simple: true).tabItem { Label("공유", systemImage: "square.and.arrow.up.on.square") }.tag(Tab.lounge)
+                }
+                .sheet(item: $router.sheet) { SheetHost(route: $0) }
             } else if store.onboarded {
                 TabView(selection: $router.tab) {
                     TodayView().tabItem { Label("오늘", systemImage: "sun.max") }.tag(Tab.today)

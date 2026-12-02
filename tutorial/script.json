@@ -84,8 +84,15 @@
       "narration": "할 일을 길게 누르고 봐 줘를 고르면, 친구에게 확인해 달라고 부탁할 수 있어요. 친구가 부탁한 건 목록에 뜨고, 엄지 한 번으로 답해요."
     },
     {
-      "id": "invite",
+      "id": "share",
       "chapter": "07",
+      "title": "공유",
+      "test": "testSimpleShare",
+      "narration": "공유 탭에는 친구들이 나눈 글과 영상이 모여요. 좋은 링크를 올릴 때는 왜 공유하는지 한 줄을 꼭 남겨요."
+    },
+    {
+      "id": "invite",
+      "chapter": "08",
       "title": "초대와 설정",
       "test": "testSimpleSettings",
       "narration": "왼쪽 위 내 동그라미를 누르면 설정이에요. 초대 링크로 친구를 부르고, 목표나 정기 모임 같은 기능이 필요하면 고급 기능을 켜면 돼요."
