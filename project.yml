@@ -18,7 +18,7 @@ targets:
     info:
       path: Board/Info.plist
       properties:
-        CFBundleDisplayName: 작은 이사회
+        CFBundleDisplayName: Crew
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         UILaunchScreen: {}
@@ -66,7 +66,7 @@ targets:
     info:
       path: BoardWidgets/Info.plist
       properties:
-        CFBundleDisplayName: 작은 이사회
+        CFBundleDisplayName: Crew
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         NSExtension:

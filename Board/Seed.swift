@@ -9,7 +9,7 @@ enum Seed {
 
     static func empty() -> SeedData {
         let me = Member(name: "나", color: .blue)
-        return SeedData(meID: me.id, boardName: "작은 이사회", members: [me], tracks: [], pledges: [], reviews: [], records: [], meetings: [])
+        return SeedData(meID: me.id, boardName: "우리 크루", members: [me], tracks: [], pledges: [], reviews: [], records: [], meetings: [])
     }
 
     static func demo() -> SeedData {
@@ -97,7 +97,7 @@ enum Seed {
                               agenda: [AgendaItem(title: "베타 모집 방식", ownerID: me.id, carried: true),
                                        AgendaItem(title: "형 서비스 가격 실험 결과", ownerID: bro.id)])
 
-        return SeedData(meID: me.id, boardName: "우리 작은 이사회", members: [me, bro, ji, min],
+        return SeedData(meID: me.id, boardName: "우리 크루", members: [me, bro, ji, min],
                     tracks: [app, ai, exam, book, rest], pledges: pledges, reviews: reviews, records: records, meetings: [meeting])
     }
 }

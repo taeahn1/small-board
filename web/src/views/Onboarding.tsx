@@ -29,7 +29,7 @@ export default function Onboarding({ done }: { done: () => void }) {
           <div className="row" style={{ gap: 0, marginBottom: 20 }}>
             {['blue', 'orange', 'green'].map((c, i) => <span key={c} style={{ width: 34, height: 34, borderRadius: '50%', background: `var(--${c})`, marginLeft: i ? -10 : 0, border: '2px solid var(--bg-elev)' }} />)}
           </div>
-          <h1 className="h1" style={{ margin: 0 }}>작은 이사회</h1>
+          <h1 className="h1" style={{ margin: 0 }}>Crew</h1>
           <p className="muted" style={{ fontSize: 15, marginTop: 6 }}>같이 일하고 같이 자라는, 우리끼리의 이사회.</p>
           <div className="label">이메일로 로그인 (선택 · 앱과 동기화)</div>
           <div className="row">

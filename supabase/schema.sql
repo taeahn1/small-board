@@ -1,4 +1,4 @@
--- 작은 이사회 — Supabase schema (v1)
+-- Crew — Supabase schema (v1)
 -- 앱(iOS)과 데스크탑 웹이 같은 DB를 쓴다. 모든 테이블은 RLS로 "같은 이사회(board) 멤버만" 접근.
 -- Supabase SQL Editor에 통째로 붙여넣고 실행하면 된다.
 

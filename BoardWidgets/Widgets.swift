@@ -46,7 +46,7 @@ struct MembersWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("작은 이사회").font(.caption.weight(.bold))
+                Text("Crew").font(.caption.weight(.bold))
                 Spacer()
                 Text("나 \(e.snap.doneToday)/\(e.snap.totalToday)").font(.caption).foregroundStyle(.secondary)
             }

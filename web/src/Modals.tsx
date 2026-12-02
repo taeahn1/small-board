@@ -432,7 +432,7 @@ function SettingsModal({ close }: P) {
         <div className="label">데이터는 우리 것</div>
         <button className="btn secondary" onClick={() => {
           const md = getState().tracks.map(t => act.markdown(t.id)).join('\n\n---\n\n')
-          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' })); a.download = '작은 이사회.md'; a.click()
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' })); a.download = 'Crew.md'; a.click()
         }}>전체 마크다운 내보내기</button>
         <div className="label">단축키</div>
         <div className="muted" style={{ fontSize: 13, lineHeight: 2 }}>⌘K 명령 · N 새 약속 · C 출근/마감 · 1–4 이동 · ⌘Z 되돌리기 · 오른쪽 클릭 메뉴</div>

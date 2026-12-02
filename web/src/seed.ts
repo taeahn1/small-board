@@ -5,7 +5,7 @@ export const uid = () => crypto.randomUUID()
 
 export function emptyState(): BoardState {
   const me = { id: uid(), name: '나', color: 'blue' as const, presence: 'idle' as const }
-  return { meId: me.id, boardName: '작은 이사회', members: [me], tracks: [], pledges: [], reviews: [], records: [], meetings: [], nudges: {} }
+  return { meId: me.id, boardName: '우리 크루', members: [me], tracks: [], pledges: [], reviews: [], records: [], meetings: [], nudges: {} }
 }
 
 // iOS Seed.demo()와 같은 데모 이사회
@@ -96,7 +96,7 @@ export function demoState(): BoardState {
 
   const meetDate = new Date(nextWeekday(5, today, false)); meetDate.setHours(21, 0, 0, 0)
   return {
-    meId: me.id, boardName: '우리 작은 이사회', members: [me, bro, ji, min],
+    meId: me.id, boardName: '우리 크루', members: [me, bro, ji, min],
     tracks: [app, ai, exam, book, essay], pledges, reviews, records,
     meetings: [{ id: uid(), title: '금요일 이사회', date: meetDate.getTime(), attendeeIds: [me.id, bro.id, ji.id, min.id], place: 'FaceTime',
       agenda: [{ id: uid(), title: '베타 모집 방식', ownerId: me.id, carried: true }, { id: uid(), title: '형 서비스 가격 실험 결과', ownerId: bro.id }],

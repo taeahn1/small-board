@@ -37,7 +37,7 @@ struct OnboardingView: View {
                 }
             }
             VStack(spacing: 10) {
-                Text("작은 이사회").font(.largeTitle.bold())
+                Text("Crew").font(.largeTitle.bold())
                 Text("같이 일하고 같이 자라는\n우리끼리의 이사회").font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary)
             }
             Spacer()
@@ -135,7 +135,7 @@ struct OnboardingView: View {
             Text("링크를 누르면 바로 이 이사회로 들어와요.\n내 결과물을 누군가 기다리게 만드는 게 시작이에요.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Spacer()
-            ShareLink(item: inviteURL, message: Text("우리 작은 이사회에 들어와요")) {
+            ShareLink(item: inviteURL, message: Text("우리 크루에 들어와요")) {
                 Label("초대 링크 보내기", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
@@ -218,7 +218,7 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("동기화", value: !Sync.shared.isConfigured ? "이 기기에만 저장" : Sync.shared.isSignedIn ? "켜짐" : "로그인 필요")
                     ShareLink(item: store.tracks.map { store.markdown(for: $0.id) }.joined(separator: "\n\n---\n\n"),
-                              preview: SharePreview("작은 이사회.md")) {
+                              preview: SharePreview("Crew.md")) {
                         Label("전체 마크다운 내보내기", systemImage: "square.and.arrow.up")
                     }
                 } header: { Text("데이터는 우리 것") }
