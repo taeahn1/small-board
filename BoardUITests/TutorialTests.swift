@@ -31,8 +31,21 @@ final class TutorialTests: XCTestCase {
         var e = extra; e["type"] = type; e["t"] = Date().timeIntervalSince1970
         if let d = try? JSONSerialization.data(withJSONObject: e) { log?.write(d); log?.write("\n".data(using: .utf8)!) }
     }
-    func start() { event("start") }
-    func end(_ hold: Double = 1.0) { pause(hold); event("end") }
+    var testName: String { name.components(separatedBy: " ").last!.trimmingCharacters(in: CharacterSet(charactersIn: "]")) }
+
+    /// 녹화기와 손발 맞추기: ready를 쓰고, 녹화가 시작됐다는 go 파일이 생기면 시작
+    func start() {
+        FileManager.default.createFile(atPath: "\(dir)/\(testName).ready", contents: nil)
+        for _ in 0..<150 where !FileManager.default.fileExists(atPath: "\(dir)/\(testName).go") { pause(0.1) }
+        pause(0.4)
+        event("start")
+    }
+    func end(_ hold: Double = 1.0) {
+        pause(hold); event("end")
+        log?.synchronizeFile()
+        FileManager.default.createFile(atPath: "\(dir)/\(testName).done", contents: nil)
+        pause(1.0)
+    }
     func pause(_ s: Double) { Thread.sleep(forTimeInterval: s) }
 
     func norm(_ e: XCUIElement) -> (Double, Double) {
