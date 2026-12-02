@@ -12,6 +12,7 @@ struct BoardApp: App {
         let args = ProcessInfo.processInfo.arguments
         let s = Store(demo: args.contains("-demo"), reset: args.contains("-reset"))
         if args.contains("-onboarded") { s.onboarded = true }
+        if args.contains("-demo") { UserDefaults.standard.set("a1b2c3d4e5f6", forKey: "crew.inviteCode") }
         if args.contains("-fresh") { s.onboarded = false }
         _store = State(initialValue: s)
     }
