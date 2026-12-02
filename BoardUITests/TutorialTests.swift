@@ -189,18 +189,19 @@ final class TutorialTests: XCTestCase {
     }
 
     func testTutorialReview() {
+        tap(app.tabBars.buttons["라운지"], wait: 0.6)
+        app.buttons["글"].firstMatch.tap(); pause(0.8)
         start()
         pause(0.8)
-        let row = app.cells.containing(.staticText, identifier: "학부모 인터뷰 2명").firstMatch
-        longPress(row, wait: 1.6)
-        tap(app.buttons["리뷰 요청"].firstMatch, wait: 1.6)
+        tap(app.staticTexts["왜 수학 과외 앱인가"].firstMatch, wait: 2.0)
+        tap(app.navigationBars.buttons["리뷰 요청"].firstMatch, wait: 1.6)
         tap(button("reviewer-형"), wait: 1.0)
         let q = app.textFields.element(boundBy: 0)
         if q.waitForExistence(timeout: 3) {
-            q.tap(); pause(0.3)
-            type(q, "질문 순서가 자연스러운지", wait: 1.0)
+            tap(q, wait: 0.3)
+            type(q, "첫 문장이 설득력 있는지", wait: 1.0)
         }
-        tap(button("sendReview"), wait: 2.0)
+        tap(button("sendReview"), wait: 2.2)
         end()
     }
 

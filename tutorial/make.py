@@ -307,19 +307,27 @@ def build_scene(scene, idx, total, canvas: Image.Image, out: Path):
     return dur
 
 
-def cmd_build(only):
-    (BUILD / "scenes").mkdir(parents=True, exist_ok=True); OUT.mkdir(exist_ok=True)
-    canvas = base_canvas()
+def _build_one(sid: str) -> str:
+    """병렬 작업 단위 (프로세스마다 따로 실행)"""
     scenes = SCRIPT["scenes"]
     chapters = [s for s in scenes if not s.get("card")]
-    total = 0
-    for s in scenes:
-        out = BUILD / "scenes" / f"{s['id']}.mp4"
-        if only and s["id"] not in only and out.exists(): continue
-        idx = chapters.index(s) + 1 if s in chapters else 0
-        d = build_scene(s, idx, len(chapters), canvas, out)
-        total += d
-        print(f"  ✓ {s['id']:10s} {d:5.1f}s")
+    s = next(x for x in scenes if x["id"] == sid)
+    idx = chapters.index(s) + 1 if s in chapters else 0
+    d = build_scene(s, idx, len(chapters), base_canvas(), BUILD / "scenes" / f"{sid}.mp4")
+    return f"  ✓ {sid:10s} {d:5.1f}s"
+
+
+def cmd_build(only, concat=True):
+    """only: 이 장면만 다시 합성 (비우면 아직 없는 장면만). 장면들은 CPU 코어 수만큼 동시에 합성한다."""
+    from concurrent.futures import ProcessPoolExecutor
+    (BUILD / "scenes").mkdir(parents=True, exist_ok=True); OUT.mkdir(exist_ok=True)
+    scenes = SCRIPT["scenes"]
+    todo = [s["id"] for s in scenes if (s["id"] in only) or (not only and not (BUILD / "scenes" / f"{s['id']}.mp4").exists())]
+    with ProcessPoolExecutor(max(1, min(4, (os.cpu_count() or 2) // 3))) as ex:
+        for line in ex.map(_build_one, todo): print(line, flush=True)
+    if not concat: return
+    missing = [s["id"] for s in scenes if not (BUILD / "scenes" / f"{s['id']}.mp4").exists()]
+    if missing: print("아직 없는 장면:", missing); return
     lst = BUILD / "scenes" / "list.txt"
     lst.write_text("".join(f"file '{(BUILD / 'scenes' / (s['id'] + '.mp4')).as_posix()}'\n" for s in scenes))
     final = OUT / "crew-tutorial.mp4"
@@ -340,3 +348,4 @@ if __name__ == "__main__":
     if cmd in ("voice", "all"): cmd_voice()
     if cmd in ("fetch", "all"): cmd_fetch()
     if cmd in ("build", "all"): cmd_build(set(sys.argv[2:]))
+    if cmd == "scenes": cmd_build(set(sys.argv[2:]), concat=False)   # 합치지 않고 장면만
