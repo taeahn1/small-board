@@ -42,7 +42,7 @@ final class Sync {
     // MARK: - 로그인
 
     func sendCode(email: String) async throws {
-        _ = try await request("auth/v1/otp", body: ["email": email.trimmingCharacters(in: .whitespaces), "create_user": true], auth: false)
+        _ = try await request("auth/v1/otp", body: ["email": AnyEncodable(email.trimmingCharacters(in: .whitespaces)), "create_user": AnyEncodable(true)], auth: false)
     }
     func verify(email: String, code: String) async throws {
         let d = try await request("auth/v1/verify", body: ["type": "email", "email": email.trimmingCharacters(in: .whitespaces), "token": code], auth: false)
