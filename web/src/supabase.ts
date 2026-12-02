@@ -22,7 +22,9 @@ export const sendCode = (email: string) => supabase.auth.signInWithOtp({
   email: email.trim(),
   options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname },
 })
-export const verifyCode = (email: string, token: string) => supabase.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' })
+/** Apple 로그인 (웹): Apple → Supabase 콜백 → 이 페이지로 돌아와 자동 로그인 */
+export const signInWithApple = () => supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: location.origin + location.pathname } })
+export const verifyCode =(email: string, token: string) => supabase.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' })
 export const signOut = () => supabase.auth.signOut()
 
 // ───────── 이사회 ─────────

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Users, Plus } from 'lucide-react'
 import { act, connectBoard, getState, sel } from '../store'
-import { createBoard, joinBoard, myBoards, onAuth, sendCode, session, signOut, verifyCode, type BoardRow } from '../supabase'
+import { createBoard, joinBoard, myBoards, onAuth, sendCode, session, signInWithApple, signOut, verifyCode, type BoardRow } from '../supabase'
 import { KIND, type MemberColor, type TrackKind } from '../types'
 
 const COLORS: MemberColor[] = ['blue', 'green', 'orange', 'pink', 'purple', 'teal', 'indigo', 'red']
@@ -57,6 +57,12 @@ export default function Onboarding({ done }: { done: () => void }) {
             onClick={() => run(async () => { const { error } = await sendCode(email); if (error) throw error; setStep('code') })}>
             {busy ? '보내는 중…' : '코드 받기'}
           </button>
+          <div className="row" style={{ margin: '16px 0', color: 'var(--text-3)', fontSize: 12.5 }}><span className="grow" style={{ height: 1, background: 'var(--line)' }} />또는<span className="grow" style={{ height: 1, background: 'var(--line)' }} /></div>
+          <button className="btn lg" style={{ width: '100%', background: '#000', color: '#fff' }} onClick={() => run(async () => { const { error } = await signInWithApple(); if (error) throw error })}>
+            <svg width="16" height="18" viewBox="0 0 814 1000" fill="currentColor" aria-hidden><path d="M788 340c-5 4-109 63-109 193 0 151 132 204 136 205-1 3-21 73-70 144-43 62-89 124-158 124s-87-40-167-40c-78 0-106 41-169 41s-107-57-158-128C34 795 0 676 0 563c0-182 118-278 235-278 62 0 113 41 152 41 37 0 95-43 166-43 27 0 124 2 188 95zM554 170c29-35 50-83 50-131 0-7-1-14-2-19-47 2-104 32-138 72-27 31-52 79-52 128 0 7 1 15 2 17 3 1 8 1 13 1 43 0 97-29 127-68z" /></svg>
+            Apple로 계속
+          </button>
+          <div className="hint" style={{ textAlign: 'center' }}>아이폰 앱에서 Apple로 로그인했다면 여기서도 Apple로 로그인하세요.</div>
           <a href="?demo" className="hint" style={{ display: 'block', textAlign: 'center', marginTop: 14, color: 'var(--text-3)' }}>데모 둘러보기</a>
         </>}
 
