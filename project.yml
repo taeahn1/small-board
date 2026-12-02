@@ -1,0 +1,97 @@
+name: Board
+options:
+  developmentLanguage: ko
+  bundleIdPrefix: io.github.taeahn1
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Board:
+    type: application
+    platform: iOS
+    sources: [Board]
+    info:
+      path: Board/Info.plist
+      properties:
+        CFBundleDisplayName: 작은 이사회
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleLocalizations: [ko, en]
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.taeahn1.smallboard
+            CFBundleURLSchemes: [smallboard]
+        NSSupportsLiveActivities: true
+        NSCalendarsFullAccessUsageDescription: 마감·회의·출근 세션을 아이폰 캘린더에 보여 주고, 빈 시간을 찾아 줍니다.
+        NSPhotoLibraryUsageDescription: 약속의 산출물로 사진을 첨부합니다.
+        UIBackgroundModes: [remote-notification]
+        ITSAppUsesNonExemptEncryption: false
+        SupabaseURL: "$(SUPABASE_URL)"
+        SupabaseAnonKey: "$(SUPABASE_ANON_KEY)"
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: add
+            UIApplicationShortcutItemTitle: 약속 추가
+            UIApplicationShortcutItemIconSymbolName: plus.circle
+          - UIApplicationShortcutItemType: checkin
+            UIApplicationShortcutItemTitle: 출근
+            UIApplicationShortcutItemIconSymbolName: sunrise
+    entitlements:
+      path: Board/Board.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+        aps-environment: production
+        com.apple.security.application-groups: [group.io.github.taeahn1.smallboard]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.taeahn1.smallboard
+        PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE)"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPABASE_URL: ""
+        SUPABASE_ANON_KEY: ""
+    dependencies:
+      - target: BoardWidgets
+  BoardWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - BoardWidgets
+      - Board/Shared
+    info:
+      path: BoardWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: 작은 이사회
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: BoardWidgets/BoardWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.taeahn1.smallboard]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.taeahn1.smallboard.widgets
+        PROVISIONING_PROFILE_SPECIFIER: "$(EXT_PROFILE)"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  BoardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [BoardUITests]
+    dependencies:
+      - target: Board
+schemes:
+  Board:
+    build:
+      targets:
+        Board: all
+        BoardUITests: [test]
+    test:
+      targets: [BoardUITests]

@@ -1,0 +1,13 @@
+*.xcodeproj/
+build/
+DerivedData/
+.DS_Store
+*.p8
+*.p12
+*.mobileprovision
+shots/
+art/
+shots/
+*.xcodeproj/
+.DS_Store
+secrets/
