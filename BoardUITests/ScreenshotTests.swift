@@ -23,6 +23,27 @@ final class ScreenshotTests: XCTestCase {
         return app
     }
 
+    func testSimpleHome() {
+        let app = launch(["-demo", "-onboarded", "-simple"])
+        shot(app, "60_home", wait: 2)
+        let input = app.textFields["pledgeInput"]
+        if input.waitForExistence(timeout: 4) { input.tap(); input.typeText("금요일까지 #수학앱 가격 실험 정리") }
+        shot(app, "61_input_chips")
+        tap(app.buttons["addButton"])
+        input.typeText("매일 기출 30문제 일요일까지")
+        shot(app, "62_input_daily")
+        tap(app.buttons["addButton"])
+        app.swipeDown(velocity: .fast); Thread.sleep(forTimeInterval: 0.6)
+        app.swipeUp(); shot(app, "63_buckets")
+        app.swipeDown()
+        tap(app.buttons["start-대기자 폼 배포"].firstMatch)
+        shot(app, "64_focus", wait: 1.5)
+        tap(app.buttons["check-대기자 폼 배포"].firstMatch)
+        shot(app, "65_done", wait: 1.2)
+        tap(app.buttons["profileButton"])
+        app.swipeUp(); shot(app, "66_settings")
+    }
+
     func testOnboarding() {
         let app = launch(["-demo", "-reset", "-fresh"])
         shot(app, "01_welcome", wait: 1.5)
