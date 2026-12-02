@@ -267,10 +267,15 @@ def build_scene(scene, idx, total, canvas: Image.Image, out: Path):
     if phone: base.alpha_composite(phone.frame_layer)
     base_np = np.asarray(base.convert("RGB"), dtype=np.uint8)
 
-    enc = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                            "-i", str(vp), "-filter_complex", f"[1:a]adelay={int(LEAD*1000)}:all=1,apad[a]", "-map", "0:v", "-map", "[a]",
+    # 오디오는 미리 따로 만든다 (앞 여유만큼 지연 + 장면 길이까지 무음). 파이프 영상과 오디오 필터를
+    # 한 ffmpeg에서 같이 돌리면 ffmpeg 7+ 스케줄러가 멈추는 문제가 있다.
+    scene_wav = out.with_suffix(".wav")
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(vp), "-af", f"adelay={int(LEAD*1000)}:all=1,apad=whole_dur={n / FPS:.3f}",
+                    "-ar", "48000", "-ac", "2", "-t", f"{n / FPS:.3f}", str(scene_wav)], check=True)
+    enc = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+                            "-i", "-", "-i", str(scene_wav), "-map", "0:v", "-map", "1:a",
                             "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
-                            "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
+                            "-t", f"{n / FPS:.3f}", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     last = None
     for i in range(n):
         t = i / FPS
