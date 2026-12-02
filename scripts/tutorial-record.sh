@@ -11,11 +11,15 @@ TESTS=${*:-$(python3 -c "import json;print(' '.join(s['test'] for s in json.load
 
 xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
 xcrun simctl ui "$UDID" appearance light
+# 키보드 '밀어서 입력' 안내 팝업이 화면을 가리지 않게
+xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+xcrun simctl spawn "$UDID" defaults write com.apple.Preferences KeyboardContinuousPathEnabled -bool false
+xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true
 
 xcodegen generate -q
 xcodebuild build-for-testing -project Board.xcodeproj -scheme Board -destination "$DEST" CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | grep -E "error:" && exit 1
 
-rm -rf /tmp/tut && mkdir -p /tmp/tut
+mkdir -p /tmp/tut; for T in $TESTS; do rm -f /tmp/tut/$T.*; done
 ONLY=""; for T in $TESTS; do ONLY="$ONLY -only-testing:BoardUITests/TutorialTests/$T"; done
 TEST_RUNNER_TUTORIAL_DIR=/tmp/tut xcodebuild test-without-building -project Board.xcodeproj -scheme Board -destination "$DEST" \
   $ONLY CODE_SIGNING_ALLOWED=NO -quiet > /tmp/tut/xcodebuild.log 2>&1 &

@@ -36,7 +36,7 @@ final class TutorialTests: XCTestCase {
     /// 녹화기와 손발 맞추기: ready를 쓰고, 녹화가 시작됐다는 go 파일이 생기면 시작
     func start() {
         FileManager.default.createFile(atPath: "\(dir)/\(testName).ready", contents: nil)
-        for _ in 0..<150 where !FileManager.default.fileExists(atPath: "\(dir)/\(testName).go") { pause(0.1) }
+        for _ in 0..<600 where !FileManager.default.fileExists(atPath: "\(dir)/\(testName).go") { pause(0.1) }
         pause(0.4)
         event("start")
     }
@@ -89,6 +89,15 @@ final class TutorialTests: XCTestCase {
         if !chunk.isEmpty { field.typeText(chunk) }
         pause(wait)
     }
+    /// 약속 행 왼쪽의 완료 원을 위치로 누른다 (행이 접근성 요소로 합쳐져 있어 버튼 id가 안 보임)
+    func tapCircle(_ cell: XCUIElement, wait: Double = 1.0) {
+        guard cell.waitForExistence(timeout: 6) else { XCTFail("missing \(cell)"); return }
+        let f = cell.frame, w = app.frame
+        let x = (f.minX + 34 - w.minX) / w.width, y = (f.midY - w.minY) / w.height
+        event("tap", ["x": Double(x), "y": Double(y)])
+        cell.coordinate(withNormalizedOffset: CGVector(dx: 34 / f.width, dy: 0.5)).tap()
+        pause(wait)
+    }
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
     func close() { app.swipeDown(velocity: .fast); pause(0.8) }
 
@@ -131,7 +140,7 @@ final class TutorialTests: XCTestCase {
     func testTutorialComplete() {
         start()
         pause(0.8)
-        tap(button("check-대기자 폼 배포"), wait: 1.6)
+        tapCircle(app.cells.containing(.staticText, identifier: "대기자 폼 배포").firstMatch, wait: 1.6)
         let note = app.textFields["artifactNote"]
         tap(note, wait: 0.4)
         type(note, "forms.gle/crew-beta", wait: 1.0)
