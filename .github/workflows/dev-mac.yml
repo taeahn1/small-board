@@ -35,10 +35,16 @@ jobs:
           sudo /usr/sbin/sshd -p 2222 -h /tmp/hostkey \
             -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
             -o AuthorizedKeysFile=$HOME/.ssh/authorized_keys -o PubkeyAuthentication=yes
-          nohup cloudflared tunnel --no-autoupdate --url ssh://localhost:2222 > /tmp/cf.log 2>&1 &
-          for i in $(seq 1 60); do
-            URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1) && [ -n "$URL" ] && break
-            sleep 2
+          URL=""
+          for attempt in 1 2 3 4; do
+            pkill cloudflared || true
+            nohup cloudflared tunnel --no-autoupdate --url ssh://localhost:2222 > /tmp/cf.log 2>&1 &
+            for i in $(seq 1 45); do
+              URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | grep -v api | head -1)
+              [ -n "$URL" ] && break 2
+              sleep 2
+            done
+            echo "tunnel attempt $attempt failed"; tail -5 /tmp/cf.log
           done
           HOST=${URL#https://}
           echo "HOST=$HOST"

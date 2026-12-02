@@ -94,7 +94,8 @@ final class Sync {
     private func authed(_ url: URL) -> URLRequest {
         var r = URLRequest(url: url)
         r.setValue(anonKey, forHTTPHeaderField: "apikey")
-        r.setValue("Bearer \(accessToken ?? anonKey)", forHTTPHeaderField: "Authorization")
+        // publishable 키는 JWT가 아니라서 Bearer로 보내지 않는다. 로그인 세션이 있을 때만 사용자 토큰을 붙인다.
+        if let accessToken { r.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization") }
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return r
     }

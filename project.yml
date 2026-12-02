@@ -53,8 +53,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.taeahn1.smallboard
         PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE)"
         TARGETED_DEVICE_FAMILY: "1,2"
-        SUPABASE_URL: ""
-        SUPABASE_ANON_KEY: ""
+        SUPABASE_URL: "https:/$()/lfimpwetbsbtbqaezpyw.supabase.co"
+        SUPABASE_ANON_KEY: sb_publishable_His4PILb1TYAE3wgi5Nr2A_o67ejriA
     dependencies:
       - target: BoardWidgets
   BoardWidgets:
