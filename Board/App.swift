@@ -13,6 +13,8 @@ struct BoardApp: App {
         let s = Store(demo: args.contains("-demo"), reset: args.contains("-reset"))
         if args.contains("-onboarded") { s.onboarded = true }
         if args.contains("-demo") { UserDefaults.standard.set("a1b2c3d4e5f6", forKey: "crew.inviteCode") }
+        if args.contains("-advanced") { UserDefaults.standard.set(true, forKey: "advanced") }
+        if args.contains("-simple") { UserDefaults.standard.set(false, forKey: "advanced") }
         if args.contains("-fresh") { s.onboarded = false }
         _store = State(initialValue: s)
     }
@@ -125,6 +127,7 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("advanced") private var advanced = false
 
     /// 서버 설정이 있으면 로그인 + 이사회가 있어야 들어간다 (데모 모드는 예외)
     var needsAuth: Bool {
@@ -137,6 +140,8 @@ struct RootView: View {
         Group {
             if needsAuth {
                 AuthView()
+            } else if store.onboarded && !advanced {
+                HomeView()          // 단순 모드: 한 화면
             } else if store.onboarded {
                 TabView(selection: $router.tab) {
                     TodayView().tabItem { Label("오늘", systemImage: "sun.max") }.tag(Tab.today)

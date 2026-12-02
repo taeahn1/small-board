@@ -50,7 +50,7 @@ struct PledgeRow: View {
                         Text(d.dueLabel).foregroundStyle(d.isOverdue ? .red : .secondary)
                     }
                     if pledge.state == .review { Badge(text: "리뷰 대기", color: .purple) }
-                    if pledge.awaitingProof { Badge(text: "증빙 대기", color: .orange) }
+                    if pledge.awaitingProof && Store.advanced { Badge(text: "증빙 대기", color: .orange) }
                     if let a = pledge.artifact {
                         Label(a.value, systemImage: a.kind.symbol).labelStyle(.titleAndIcon).lineLimit(1).foregroundStyle(.tint)
                     }

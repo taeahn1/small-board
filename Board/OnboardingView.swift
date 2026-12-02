@@ -80,34 +80,20 @@ struct OnboardingView: View {
         .onAppear { nameFocused = name.isEmpty }
     }
 
+    /// 첫 약속 하나 (트랙 고르기 대신)
     var firstTrack: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("지금 진행 중인 일\n하나를 골라요").font(.title.bold())
-            Text("공부, 앱 개발, 글쓰기, 독서 — 무엇이든 트랙이 돼요").foregroundStyle(.secondary)
-            VStack(spacing: 10) {
-                ForEach(TrackKind.allCases.filter { $0 != .blank && $0 != .shared }) { k in
-                    Button { Haptic.tap(); kind = k } label: {
-                        HStack(spacing: 14) {
-                            Text(k.defaultEmoji).font(.title2)
-                            VStack(alignment: .leading) {
-                                Text(k.title).font(.headline).foregroundStyle(.primary)
-                                Text(k.blurb).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: kind == k ? "checkmark.circle.fill" : "circle").foregroundStyle(kind == k ? Color.accentColor : Color(.tertiaryLabel))
-                                .font(.title3)
-                        }
-                        .card(padding: 14)
-                    }
-                    .buttonStyle(Pressable(scale: 0.98))
-                    .accessibilityIdentifier("kind-\(k.rawValue)")
-                }
-            }
-            TextField("트랙 이름 · 예) \(kind == .exam ? "본2 순환기" : "수학 과외 앱")", text: $trackTitle)
-                .padding(14)
+            Text("오늘 할 일\n하나만 적어 볼까요?").font(.title.bold())
+            Text("‘금요일까지’, ‘매일’, ‘#수학앱’ 처럼 써도 돼요").foregroundStyle(.secondary)
+            TextField("예) 랜딩페이지 배포", text: $trackTitle)
+                .font(.title3)
+                .padding(16)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                .submitLabel(.done)
+                .onSubmit { next() }
+                .accessibilityIdentifier("firstPledgeField")
             Spacer()
-            Button { next() } label: { Text("다음").font(.headline).frame(maxWidth: .infinity) }
+            Button { next() } label: { Text(trackTitle.isEmpty ? "건너뛰기" : "다음").font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .accessibilityIdentifier("onboardingNext")
         }
@@ -118,8 +104,8 @@ struct OnboardingView: View {
         VStack(spacing: 24) {
             Spacer()
             Image(systemName: "person.2.wave.2.fill").font(.system(size: 64)).foregroundStyle(.tint)
-            Text("이사회 멤버를 초대해요").font(.title.bold())
-            Text("링크를 누르면 바로 이 이사회로 들어와요.\n내 결과물을 누군가 기다리게 만드는 게 시작이에요.")
+            Text("크루를 초대해요").font(.title.bold())
+            Text("링크를 누르면 바로 우리 크루로 들어와요.\n누군가 내 약속을 봐 주면 꾸준함이 쉬워져요.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Spacer()
             ShareLink(item: inviteURL, message: Text("우리 크루에 들어와요")) {
@@ -144,9 +130,8 @@ struct OnboardingView: View {
             store.members[i].name = name.isEmpty ? "나" : name
             store.members[i].color = color
         }
-        if store.myTracks.isEmpty {
-            store.addTrack(title: trackTitle.isEmpty ? kind.title : trackTitle, emoji: kind.defaultEmoji, kind: kind, members: [store.meID], decider: store.meID)
-        }
+        _ = store.defaultTrackID
+        if !trackTitle.trimmingCharacters(in: .whitespaces).isEmpty { store.addSmart(trackTitle) }
         store.onboarded = true
         Haptic.success()
         store.save()
@@ -158,6 +143,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("morningHour") private var morning = 9
     @AppStorage("eveningHour") private var evening = 21
+    @AppStorage("advanced") private var advanced = false
 
     var body: some View {
         @Bindable var store = store
@@ -221,6 +207,11 @@ struct SettingsView: View {
                         Label("전체 마크다운 내보내기", systemImage: "square.and.arrow.up")
                     }
                 } header: { Text("데이터는 우리 것") }
+                Section {
+                    Toggle("고급 기능", isOn: $advanced)
+                } footer: {
+                    Text("트랙 · 목표 · 정기 이사회 · 라운지 탭을 켜요. 처음엔 꺼 두는 걸 추천해요.")
+                }
             }
             .navigationTitle("설정").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { store.save(); Task { await Sync.shared.renameBoard(store.boardName) }; dismiss() } } }

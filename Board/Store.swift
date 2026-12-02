@@ -130,7 +130,7 @@ final class Store {
 
     // MARK: - 되돌리기
 
-    private func remember() {
+    func remember() {
         undoStack.append(Snapshot(pledges: pledges, records: records, reviews: reviews, tracks: tracks))
         if undoStack.count > 20 { undoStack.removeFirst() }
     }
@@ -173,7 +173,7 @@ final class Store {
             pledges[i].artifact = artifact
         }
         Haptic.success()
-        showToast(artifact == nil ? "완료 · 증빙 대기" : "완료했어요")
+        showToast(artifact == nil && Store.advanced ? "완료 · 증빙 대기" : "완료했어요")
         save()
     }
     func attach(_ id: UUID, artifact: Artifact) {
