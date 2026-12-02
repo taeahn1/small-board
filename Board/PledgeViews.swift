@@ -43,7 +43,7 @@ struct PledgeRow: View {
                     .foregroundStyle(pledge.isExample || pledge.state == .dropped ? .secondary : .primary)
                     .lineLimit(2)
                 HStack(spacing: 6) {
-                    if showTrack, let t = store.track(pledge.trackID) {
+                    if showTrack, store.tracks.count > 1, let t = store.track(pledge.trackID) {
                         Text("\(t.emoji) \(t.title)").lineLimit(1)
                     }
                     if let d = pledge.due, pledge.isOpen {
@@ -222,11 +222,13 @@ struct QuickAddSheet: View {
     var chipBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Menu {
-                    ForEach(store.tracks) { t in Button("\(t.emoji) \(t.title)") { trackID = t.id } }
-                } label: {
-                    let t = store.track(trackID)
-                    Chip(text: t.map { "\($0.emoji) \($0.title)" } ?? "트랙", symbol: nil, selected: true)
+                if store.tracks.count > 1 {
+                    Menu {
+                        ForEach(store.tracks) { t in Button("\(t.emoji) \(t.title)") { trackID = t.id } }
+                    } label: {
+                        let t = store.track(trackID)
+                        Chip(text: t.map { "\($0.emoji) \($0.title)" } ?? "트랙", symbol: nil, selected: true)
+                    }
                 }
                 Menu {
                     Button("오늘") { due = Calendar.current.startOfDay(for: .now) }

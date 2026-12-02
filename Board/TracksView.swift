@@ -82,15 +82,14 @@ struct TrackDetailView: View {
         if let t = store.track(trackID) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Dashboard(track: t)
+                    TrackSummary(track: t)
                     Picker("", selection: $section) {
-                        Text("보드").tag(0); Text("목표").tag(1); Text("타임라인").tag(2); Text("기록").tag(3)
+                        Text("약속").tag(0); Text("목표").tag(1); Text("기록").tag(3)
                     }
                     .pickerStyle(.segmented)
                     switch section {
-                    case 0: CycleBoard(track: t)
+                    case 0: TrackPledges(track: t)
                     case 1: goals(t)
-                    case 2: Timeline(track: t)
                     default: records(t)
                     }
                 }
@@ -186,6 +185,74 @@ struct TrackDetailView: View {
         tt.goals.append(g)
         store.updateTrack(tt)
         editingGoal = g
+    }
+}
+
+/// 트랙 요약 한 줄: 완료/남은 약속 · 사이클 남은 날 · 다음 마감
+struct TrackSummary: View {
+    @Environment(Store.self) private var store
+    let track: Track
+    var body: some View {
+        let ps = store.pledges(in: track.id).filter { !$0.isExample }
+        let open = ps.filter(\.isOpen)
+        let done = ps.filter { $0.state == .done }.count
+        let next = open.compactMap(\.due).min()
+        HStack(spacing: 14) {
+            ProgressRing(value: ps.isEmpty ? 0 : Double(done) / Double(ps.count), color: .green, line: 5)
+                .frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("완료 \(done) · 남은 약속 \(open.count)").font(.headline)
+                HStack(spacing: 8) {
+                    if let c = track.cycle { Text("\(c.title) D-\(c.daysLeft)") }
+                    if let next { Text("다음 마감 \(next.dueLabel)").foregroundStyle(next.isOverdue ? Color.red : Color.secondary) }
+                    if track.resting { Text("쉼 모드") }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .card()
+    }
+}
+
+/// 트랙의 약속: 할 일은 위, 끝난 것은 접어서 아래
+struct TrackPledges: View {
+    @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
+    let track: Track
+    @State private var showDone = false
+    var body: some View {
+        let ps = store.pledges(in: track.id)
+        let open = ps.filter(\.isOpen).sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
+        let done = ps.filter { $0.state == .done }
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(spacing: 0) {
+                ForEach(open) { p in
+                    PledgeRow(pledge: p, showTrack: false)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .contextMenu { PledgeMenu(pledge: p) }
+                    if p.id != open.last?.id { Divider().padding(.leading, 52) }
+                }
+                Button { store.lastTrackID = track.id; router.sheet = .add } label: {
+                    Label("약속 추가", systemImage: "plus").font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                }
+            }
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.corner, style: .continuous))
+            if !done.isEmpty {
+                Button { withAnimation(DS.spring) { showDone.toggle() } } label: {
+                    Label("완료 \(done.count)개", systemImage: showDone ? "chevron.down" : "chevron.right")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 4)
+                if showDone {
+                    VStack(spacing: 0) {
+                        ForEach(done) { p in PledgeRow(pledge: p, showTrack: false).padding(.horizontal, 14).padding(.vertical, 10) }
+                    }
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.corner, style: .continuous))
+                }
+            }
+        }
     }
 }
 
@@ -486,7 +553,7 @@ struct NewTrackSheet: View {
                     let t = store.addTrack(title: title.isEmpty ? k.title : title, emoji: emoji.isEmpty ? k.defaultEmoji : emoji,
                                            kind: k, members: Array(members), decider: decider)
                     dismiss()
-                    router.tab = .tracks
+                    router.tab = .today
                     _ = t
                 } label: { Text("트랙 만들기").font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)

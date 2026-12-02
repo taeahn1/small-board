@@ -44,7 +44,7 @@ export function PledgeMeta({ p, showTrack = true }: { p: Pledge; showTrack?: boo
   const t = sel.track(s, p.trackId)
   return (
     <div className="meta">
-      {showTrack && t && <span>{t.emoji} {t.title}</span>}
+      {showTrack && t && s.tracks.length > 1 && <span>{t.emoji} {t.title}</span>}
       {p.due != null && sel.isOpen(p) && <span className={isOverdue(p.due) ? 'over' : ''}>{dueLabel(p.due)}</span>}
       {p.state === 'review' && <Badge color="var(--purple)">리뷰 대기</Badge>}
       {p.state === 'done' && !p.artifact && <Badge color="var(--orange)">증빙 대기</Badge>}

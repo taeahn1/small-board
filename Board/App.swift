@@ -140,7 +140,6 @@ struct RootView: View {
             } else if store.onboarded {
                 TabView(selection: $router.tab) {
                     TodayView().tabItem { Label("오늘", systemImage: "sun.max") }.tag(Tab.today)
-                    TracksView().tabItem { Label("트랙", systemImage: "square.stack.3d.up") }.tag(Tab.tracks)
                     BoardView().tabItem { Label("이사회", systemImage: "person.3") }.tag(Tab.board)
                         .badge(store.inbox.filter(\.isOpen).count)
                     LoungeView().tabItem { Label("라운지", systemImage: "cup.and.saucer") }.tag(Tab.lounge)

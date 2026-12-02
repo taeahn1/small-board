@@ -18,6 +18,10 @@ struct TodayView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
+                Section { TrackStrip() }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+
                 Section { CheckInCard() }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
@@ -78,11 +82,49 @@ struct TodayView: View {
             .navigationTitle(Date.now.formatted(.dateTime.month(.wide).day().weekday(.wide).locale(Locale(identifier: "ko_KR"))))
             .navigationBarTitleDisplayMode(.large)
             .tabChrome(.add)
+            .navigationDestination(for: UUID.self) { TrackDetailView(trackID: $0) }
             .alert("세 번째 미루기예요", isPresented: Binding(get: { postponeTarget != nil }, set: { if !$0 { postponeTarget = nil } })) {
                 TextField("한 줄 이유", text: $postponeReason)
                 Button("미루기") { if let p = postponeTarget { store.postpone(p.id, reason: postponeReason) }; postponeReason = "" }
                 Button("취소", role: .cancel) { postponeReason = "" }
             } message: { Text("이유를 남기면 이사회가 도와줄 수 있어요.") }
+        }
+    }
+}
+
+// MARK: - 내 트랙 줄 (트랙 탭 대신: 눌러서 트랙 열기, + 로 새 트랙)
+
+struct TrackStrip: View {
+    @Environment(Store.self) private var store
+    @Environment(Router.self) private var router
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(store.myTracks + store.otherTracks) { t in
+                    NavigationLink(value: t.id) {
+                        HStack(spacing: 6) {
+                            Text(t.emoji)
+                            Text(t.title).lineLimit(1)
+                            if !t.ownerIDs.contains(store.meID), let o = store.member(t.ownerIDs.first) {
+                                Circle().fill(o.color.color).frame(width: 7, height: 7)
+                            }
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                        .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(Pressable())
+                    .accessibilityIdentifier("track-\(t.title)")
+                }
+                Button { router.sheet = .newTrack } label: {
+                    Label("트랙", systemImage: "plus").font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .overlay(Capsule().strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                }
+                .accessibilityIdentifier("newTrackChip")
+            }
+            .padding(.horizontal, 16)
         }
     }
 }

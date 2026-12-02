@@ -10,7 +10,7 @@ import { uid } from '../seed'
 
 export default function TrackView({ track: t }: { track: Track }) {
   const s = useBoard()
-  const [tab, setTab] = useState<'board' | 'list' | 'goals' | 'timeline' | 'records'>('board')
+  const [tab, setTab] = useState<'board' | 'list' | 'goals' | 'timeline' | 'records'>('list')
   const owners = t.ownerIds.map(id => sel.member(s, id)!).filter(Boolean)
   const decider = sel.member(s, t.deciderId)
 
@@ -40,7 +40,7 @@ export default function TrackView({ track: t }: { track: Track }) {
       <Dashboard t={t} />
 
       <div className="tabs">
-        {([['board', '보드'], ['list', '목록'], ['goals', '목표'], ['timeline', '타임라인'], ['records', '기록']] as const).map(([k, l]) => (
+        {([['list', '약속'], ['board', '보드'], ['goals', '목표'], ['records', '기록']] as const).map(([k, l]) => (
           <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
